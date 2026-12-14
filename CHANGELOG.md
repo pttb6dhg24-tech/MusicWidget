@@ -6,6 +6,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+### Cambiado
+- El proyecto pasa a publicarse bajo licencia MIT.
+
 ## [0.6.0] - 2026-12-14
 
 ### Añadido

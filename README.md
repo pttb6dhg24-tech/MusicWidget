@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/Apple%20Silicon-arm64-1d1d1f" alt="Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-5.9-f05138" alt="Swift 5.9">
   <img src="https://img.shields.io/badge/dependencias-ninguna-2ea44f" alt="Sin dependencias">
+  <img src="https://img.shields.io/badge/licencia-MIT-2ea44f" alt="Licencia MIT">
 </p>
 
 ---
@@ -257,6 +258,6 @@ Mientras la versión mayor sea 0, cualquier versión puede cambiar el comportami
 
 ## Licencia
 
-Todos los derechos reservados. Repositorio privado; no se concede permiso de uso ni redistribución salvo acuerdo expreso con el autor.
+Publicado bajo la [licencia MIT](LICENSE): se puede usar, copiar, modificar y redistribuir libremente, conservando el aviso de autoría. Se ofrece tal cual, sin garantía.
 
 Apple Music y macOS son marcas de Apple Inc. Este proyecto no está afiliado a Apple.
