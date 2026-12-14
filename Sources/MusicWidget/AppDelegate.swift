@@ -2,9 +2,11 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// Ventana sin bordes que aun así puede recibir clics y teclado.
-final class WidgetWindow: NSWindow {
-    override var canBecomeKey: Bool { true }
+/// Panel sin bordes que recibe clics sin activar la app ni quedarse con el teclado:
+/// pulsar el widget no quita el foco a la aplicación en la que se está trabajando,
+/// y ninguna tecla puede accionar sus botones.
+final class WidgetWindow: NSPanel {
+    override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
 
@@ -53,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let size = PlayerView.size
         window = WidgetWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -63,6 +65,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.backgroundColor = .clear
         window.hasShadow = false
         window.isReleasedWhenClosed = false
+        window.isFloatingPanel = false
+        window.becomesKeyOnlyIfNeeded = true
         window.hidesOnDeactivate = false
         window.appearance = NSAppearance(named: .darkAqua)
 
@@ -107,6 +111,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func windowDidMove() {
         defaults.set(NSStringFromPoint(window.frame.origin), forKey: Keys.origin)
+        // Mientras dura el arrastre los botones no deben actuar: si se agarra el widget
+        // por encima de uno, al soltar contaría como una pulsación.
+        if NSEvent.pressedMouseButtons != 0 { model.isWindowDragging = true }
         // didMove llega en continuo durante el arrastre: se espera a que pare y se suelte el ratón.
         snapWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.snapIfDragEnded() }
@@ -116,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func snapIfDragEnded() {
         guard NSEvent.pressedMouseButtons == 0 else { windowDidMove(); return }
+        model.isWindowDragging = false
         let target = WidgetGrid.snappedOrigin(for: window.frame, on: window.screen ?? NSScreen.main)
         guard target != window.frame.origin else { return }
         NSAnimationContext.runAnimationGroup { ctx in

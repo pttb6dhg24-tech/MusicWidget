@@ -19,6 +19,8 @@ final class PlayerModel: ObservableObject {
     @Published var hasTrack = false
     /// Aspecto atenuado, como los widgets del sistema cuando hay otra app en primer plano.
     @Published var isDimmed = false
+    /// Verdadero mientras se arrastra el widget; los botones se ignoran hasta soltarlo.
+    var isWindowDragging = false
 
     static let tickInterval: TimeInterval = 0.5
     private static let change = Animation.easeInOut(duration: 0.28)
@@ -214,6 +216,7 @@ final class PlayerModel: ObservableObject {
     // MARK: - Acciones (la interfaz cambia al instante; Música confirma después)
 
     func playPause() {
+        guard !isWindowDragging else { return }
         // Protege de dobles pulsaciones accidentales: dos órdenes seguidas se anularían.
         let now = Date()
         guard now.timeIntervalSince(lastToggle) > 0.25 else { return }
@@ -227,16 +230,25 @@ final class PlayerModel: ObservableObject {
         if shouldPlay { MusicController.play() } else { MusicController.pause() }
     }
 
-    func next() { MusicController.next() }
-    func previous() { MusicController.previous() }
+    func next() {
+        guard !isWindowDragging else { return }
+        MusicController.next()
+    }
+
+    func previous() {
+        guard !isWindowDragging else { return }
+        MusicController.previous()
+    }
 
     func toggleShuffle() {
+        guard !isWindowDragging else { return }
         beginUserAction()
         withAnimation(Self.toggle) { shuffle.toggle() }
         MusicController.setShuffle(shuffle)
     }
 
     func cycleRepeat() {
+        guard !isWindowDragging else { return }
         beginUserAction()
         withAnimation(Self.toggle) { repeatMode = repeatMode.next }
         MusicController.setRepeat(repeatMode)

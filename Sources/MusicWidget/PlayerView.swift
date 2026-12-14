@@ -148,6 +148,7 @@ private struct ControlButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .focusable(false)
         .help(help)
     }
 

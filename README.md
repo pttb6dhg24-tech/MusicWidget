@@ -4,7 +4,7 @@
 
 Reproductor compacto de Apple Music que vive en el escritorio de macOS, a la altura de los widgets del sistema. Muestra la canción actual con su carátula, deja moverse por la pista y controla la reproducción sin tener que traer Música al frente.
 
-Versión actual: **0.4.1** · macOS 13 o posterior · Apple Silicon
+Versión actual: **0.4.2** · macOS 13 o posterior · Apple Silicon
 
 ## Índice
 
@@ -89,7 +89,7 @@ defaults delete local.musicwidget
 
 | Acción | Cómo |
 |---|---|
-| Mover el widget | Arrastrar desde cualquier zona que no sea un botón ni la barra |
+| Mover el widget | Arrastrar desde cualquier zona salvo la barra de progreso |
 | Saltar dentro de la canción | Clic o arrastre sobre la barra de progreso |
 | Bloquear la posición | Icono de la barra de menús → **Bloquear posición** (⌘L) |
 | Arrancar con el Mac | Icono de la barra de menús → **Abrir al iniciar sesión** |
@@ -102,7 +102,7 @@ El botón de reproducir abre Música si estaba cerrada. El resto de botones no h
 
 ### La ventana
 
-Es una `NSWindow` sin bordes colocada un nivel por encima de los iconos del escritorio (`kCGDesktopIconWindowLevel + 1`). Ahí queda por detrás de cualquier ventana de aplicación pero sigue recibiendo clics. Un nivel más abajo, pegada al fondo de pantalla, la ventana se vería pero Finder se quedaría con el ratón.
+Es un `NSPanel` sin bordes y no activable (los clics le llegan sin que la app pase a primer plano ni robe el teclado), colocado un nivel por encima de los iconos del escritorio (`kCGDesktopIconWindowLevel + 1`). Ahí queda por detrás de cualquier ventana de aplicación pero sigue recibiendo clics. Un nivel más abajo, pegada al fondo de pantalla, la ventana se vería pero Finder se quedaría con el ratón.
 
 El comportamiento `[.canJoinAllSpaces, .stationary, .ignoresCycle]` la mantiene en todos los espacios, quieta durante Mission Control y fuera del ciclo de ⌘`.
 
