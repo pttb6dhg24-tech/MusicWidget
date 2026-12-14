@@ -1,0 +1,160 @@
+import AppKit
+import SwiftUI
+
+/// Ventana sin bordes que aun así puede recibir clics y teclado.
+final class WidgetWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+/// Deja pasar el primer clic aunque la app no esté activa (si no, haría falta doble clic).
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private enum Keys {
+        static let origin = "widgetOrigin"
+        static let locked = "widgetLocked"
+    }
+
+    /// Nivel de la ventana. `desktopWindow + 1` (lo más pegado al fondo) queda POR DEBAJO de la
+    /// ventana transparente a pantalla completa con la que Finder pinta los iconos del escritorio,
+    /// que se traga todos los clics: el widget se vería pero no se podría pulsar ni arrastrar.
+    /// Un escalón por encima de los iconos sigue estando detrás de cualquier ventana de app.
+    private static let widgetLevel = NSWindow.Level(
+        rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1
+    )
+
+    private var window: WidgetWindow!
+    private var statusItem: NSStatusItem!
+    private var lockItem: NSMenuItem!
+    private var snapWork: DispatchWorkItem?
+    private let model = PlayerModel()
+    private let defaults = UserDefaults.standard
+
+    private var isLocked: Bool {
+        get { defaults.bool(forKey: Keys.locked) }
+        set { defaults.set(newValue, forKey: Keys.locked) }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        buildWindow()
+        buildStatusItem()
+        applyLock()
+    }
+
+    // MARK: - Ventana
+
+    private func buildWindow() {
+        let size = PlayerView.size
+        window = WidgetWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.level = Self.widgetLevel
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.isReleasedWhenClosed = false
+        window.hidesOnDeactivate = false
+        window.appearance = NSAppearance(named: .darkAqua)
+
+        let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
+        blur.material = .hudWindow
+        blur.blendingMode = .behindWindow
+        blur.state = .active // que no se apague al no ser la ventana activa
+        blur.wantsLayer = true
+        blur.layer?.cornerRadius = 22
+        blur.layer?.cornerCurve = .continuous
+        blur.layer?.masksToBounds = true
+
+        let host = FirstMouseHostingView(rootView: PlayerView(model: model))
+        host.frame = blur.bounds
+        host.autoresizingMask = [.width, .height]
+        blur.addSubview(host)
+        window.contentView = blur
+
+        window.setFrameOrigin(restoredOrigin(for: size))
+        window.orderFront(nil)
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowDidMove),
+            name: NSWindow.didMoveNotification, object: window
+        )
+    }
+
+    private func restoredOrigin(for size: CGSize) -> NSPoint {
+        if let saved = defaults.string(forKey: Keys.origin) {
+            let origin = NSPointFromString(saved)
+            let frame = NSRect(origin: origin, size: size)
+            // Solo se respeta si sigue cayendo en alguna pantalla conectada.
+            if NSScreen.screens.contains(where: { $0.frame.intersects(frame) }) { return origin }
+        }
+        return defaultOrigin(for: size)
+    }
+
+    private func defaultOrigin(for size: CGSize) -> NSPoint {
+        let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        return NSPoint(x: visible.maxX - size.width - 32, y: visible.minY + 32)
+    }
+
+    @objc private func windowDidMove() {
+        defaults.set(NSStringFromPoint(window.frame.origin), forKey: Keys.origin)
+        // didMove llega en continuo durante el arrastre: se espera a que pare y se suelte el ratón.
+        snapWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.snapIfDragEnded() }
+        snapWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
+
+    private func snapIfDragEnded() {
+        guard NSEvent.pressedMouseButtons == 0 else { windowDidMove(); return }
+        let target = WidgetGrid.snappedOrigin(for: window.frame, on: window.screen ?? NSScreen.main)
+        guard target != window.frame.origin else { return }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.18
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            window.animator().setFrame(NSRect(origin: target, size: window.frame.size), display: true)
+        }
+    }
+
+    private func applyLock() {
+        window.isMovable = !isLocked
+        window.isMovableByWindowBackground = !isLocked
+        lockItem.state = isLocked ? .on : .off
+    }
+
+    // MARK: - Barra de menús
+
+    private func buildStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: "MusicWidget")
+
+        let menu = NSMenu()
+        lockItem = NSMenuItem(title: "Bloquear posición", action: #selector(toggleLock), keyEquivalent: "l")
+        lockItem.target = self
+        menu.addItem(lockItem)
+
+        let reset = NSMenuItem(title: "Restablecer posición", action: #selector(resetPosition), keyEquivalent: "")
+        reset.target = self
+        menu.addItem(reset)
+
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Salir de MusicWidget", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        statusItem.menu = menu
+    }
+
+    @objc private func toggleLock() {
+        isLocked.toggle()
+        applyLock()
+    }
+
+    @objc private func resetPosition() {
+        window.setFrameOrigin(defaultOrigin(for: window.frame.size))
+        windowDidMove()
+    }
+}

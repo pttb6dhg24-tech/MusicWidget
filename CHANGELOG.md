@@ -1,0 +1,46 @@
+# Historial de cambios
+
+Todos los cambios relevantes del proyecto se anotan aquí.
+
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [versionado semántico](https://semver.org/lang/es/).
+
+## [Sin publicar]
+
+## [0.3.0] - 2026-12-14
+
+### Añadido
+- Fundido al cambiar carátula, título y artista.
+- Transición entre los iconos de reproducir y pausa (macOS 14 o posterior).
+- `./build.sh install` copia la app a `/Applications` y la abre.
+
+### Cambiado
+- Las consultas a Música se hacen en segundo plano; la interfaz ya no se detiene al cambiar de canción ni al cargar la carátula.
+- Los botones cambian de estado en el momento del clic, sin esperar la respuesta de Música.
+- La barra de progreso avanza de forma continua en lugar de a saltos de medio segundo.
+- La carátula se reduce al tamaño de pantalla antes de mostrarse.
+
+## [0.2.0] - 2026-12-14
+
+### Añadido
+- Alineación automática con los widgets del sistema y con los bordes de la pantalla al soltar el widget.
+
+### Cambiado
+- El widget pasa a medir 364 × 170, el tamaño de un widget mediano de macOS.
+
+### Corregido
+- No se mostraba la canción en reproducción: el script de lectura usaba un nombre de variable reservado por Música y no llegaba a ejecutarse.
+
+## [0.1.0] - 2026-12-14
+
+### Añadido
+- Widget de escritorio con carátula, título, artista y álbum.
+- Barra de progreso con salto por clic o arrastre y tiempos transcurrido y restante.
+- Controles de aleatorio, anterior, reproducir/pausa, siguiente y repetir.
+- Ventana fija en el escritorio, visible en todos los espacios.
+- Posición guardada entre sesiones, con opción de bloquearla.
+- Icono en la barra de menús; sin icono en el Dock.
+
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.3.0
+[0.2.0]: https://github.com/pttb6dhg24-tech/MusicWidget/blob/main/CHANGELOG.md#020---2026-12-14
+[0.1.0]: https://github.com/pttb6dhg24-tech/MusicWidget/blob/main/CHANGELOG.md#010---2026-12-14

@@ -1,0 +1,199 @@
+# MusicWidget
+
+Reproductor compacto de Apple Music que vive en el escritorio de macOS, a la altura de los widgets del sistema. Muestra la canción actual con su carátula, deja moverse por la pista y controla la reproducción sin tener que traer Música al frente.
+
+Versión actual: **0.3.0** · macOS 13 o posterior · Apple Silicon
+
+## Índice
+
+- [Qué hace](#qué-hace)
+- [Requisitos](#requisitos)
+- [Instalación](#instalación)
+- [Uso](#uso)
+- [Cómo funciona](#cómo-funciona)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Problemas frecuentes](#problemas-frecuentes)
+- [Desarrollo](#desarrollo)
+- [Versiones](#versiones)
+- [Licencia](#licencia)
+
+## Qué hace
+
+- Carátula, título y «Artista — Álbum» de lo que suena. Si el texto no cabe, se desvanece por la derecha.
+- Barra de progreso con tiempo transcurrido y restante. Se puede hacer clic o arrastrar para saltar a otro punto.
+- Controles de aleatorio, anterior, reproducir/pausa, siguiente y repetir (desactivado → todo → una).
+- Se queda pegado al escritorio: nunca tapa otras ventanas, aparece en todos los espacios y no se mueve con Mission Control.
+- Mide lo mismo que un widget mediano de macOS (364 × 170) y, al soltarlo cerca de otro widget o del borde de la pantalla, se alinea con él.
+- Recuerda dónde lo dejaste. La posición se puede bloquear desde la barra de menús.
+- No tiene icono en el Dock, solo una nota musical en la barra de menús.
+- En reposo no consume CPU: no pregunta nada a Música hasta que Música avisa de un cambio.
+
+## Requisitos
+
+| | |
+|---|---|
+| Sistema | macOS 13 Ventura o posterior |
+| Procesador | Apple Silicon (ver [Desarrollo](#desarrollo) para Intel) |
+| Para compilar | Command Line Tools de Xcode (`xcode-select --install`) |
+| App | Música (Apple Music), la que viene con el sistema |
+
+No hace falta Xcode completo ni cuenta de desarrollador.
+
+## Instalación
+
+### Desde el código (recomendado)
+
+```bash
+git clone git@github.com:pttb6dhg24-tech/MusicWidget.git
+cd MusicWidget
+./build.sh install
+```
+
+`install` compila en modo release, copia `MusicWidget.app` a `/Applications` y lo abre. Al compilarlo en tu propio Mac, macOS no muestra avisos de seguridad.
+
+Si solo quieres generar la app sin instalarla:
+
+```bash
+./build.sh
+open build/MusicWidget.app
+```
+
+### Primer arranque
+
+La primera vez que el widget hable con Música, macOS preguntará si permites que «MusicWidget» controle «Música». Hay que aceptar: sin ese permiso no hay datos de la canción ni funcionan los botones.
+
+Si se rechazó por error, se puede cambiar en **Ajustes del Sistema → Privacidad y seguridad → Automatización**.
+
+### Abrir al iniciar sesión
+
+**Ajustes del Sistema → General → Ítems de inicio** → botón **+** → elegir `MusicWidget` en Aplicaciones.
+
+### Si te pasan la app ya compilada
+
+La app va firmada solo de forma local, así que en otro Mac el sistema la bloqueará al primer intento. Para abrirla: intenta abrirla una vez, ve a **Ajustes del Sistema → Privacidad y seguridad** y pulsa **Abrir igualmente**. Solo hace falta la primera vez.
+
+### Desinstalar
+
+Salir desde el icono de la barra de menús y borrar `/Applications/MusicWidget.app`. Para borrar también las preferencias:
+
+```bash
+defaults delete local.musicwidget
+```
+
+## Uso
+
+| Acción | Cómo |
+|---|---|
+| Mover el widget | Arrastrar desde cualquier zona que no sea un botón ni la barra |
+| Saltar dentro de la canción | Clic o arrastre sobre la barra de progreso |
+| Bloquear la posición | Icono de la barra de menús → **Bloquear posición** (⌘L) |
+| Volver a la esquina inferior derecha | Icono de la barra de menús → **Restablecer posición** |
+| Cerrar | Icono de la barra de menús → **Salir de MusicWidget** (⌘Q) |
+
+El botón de reproducir abre Música si estaba cerrada. El resto de botones no hacen nada con Música cerrada, para no lanzarla sin querer.
+
+## Cómo funciona
+
+### La ventana
+
+Es una `NSWindow` sin bordes colocada un nivel por encima de los iconos del escritorio (`kCGDesktopIconWindowLevel + 1`). Ahí queda por detrás de cualquier ventana de aplicación pero sigue recibiendo clics. Un nivel más abajo, pegada al fondo de pantalla, la ventana se vería pero Finder se quedaría con el ratón.
+
+El comportamiento `[.canJoinAllSpaces, .stationary, .ignoresCycle]` la mantiene en todos los espacios, quieta durante Mission Control y fuera del ciclo de ⌘`.
+
+El fondo es un `NSVisualEffectView` con material `.hudWindow` y esquinas de radio 22. Encima va la interfaz en SwiftUI.
+
+### La conversación con Música
+
+Hay dos canales:
+
+1. **Avisos.** Música publica la notificación distribuida `com.apple.Music.playerInfo` cada vez que cambia la canción o el estado de reproducción. El widget se limita a escucharla; mientras no llega, no hace nada.
+2. **Consultas y órdenes.** Cuando llega un aviso, un único AppleScript lee de golpe estado, posición, aleatorio, repetición y datos de la pista. Otros scripts de una línea piden la carátula o envían las órdenes de los botones. Todo esto corre en una cola en segundo plano para no frenar la interfaz.
+
+### El progreso
+
+Música no avisa de por dónde va la canción, así que el widget toma la posición una vez y la proyecta con el reloj del sistema. Un temporizador de medio segundo actualiza los tiempos y existe solo mientras suena algo; en pausa se destruye. Cada diez segundos se vuelve a leer la posición real, por si se movió desde la propia Música.
+
+La barra no se redibuja en cada fotograma: entre un tic y el siguiente la desliza Core Animation.
+
+### La alineación
+
+Al soltar el widget se buscan las ventanas de los widgets del sistema (pertenecen al Centro de notificaciones) y los márgenes de la pantalla. Si alguna alineación posible está a menos de 28 puntos, el widget se desplaza hasta ella. La separación entre widgets es de 24 puntos, la misma que usa macOS.
+
+## Estructura del proyecto
+
+```
+MusicWidget/
+├── Package.swift               Paquete de Swift Package Manager
+├── build.sh                    Compila, empaqueta la .app y la instala
+├── Support/
+│   └── Info.plist              Identidad de la app, LSUIElement, permiso de Automatización
+└── Sources/MusicWidget/
+    ├── main.swift              Punto de entrada
+    ├── AppDelegate.swift       Ventana, posición guardada, bloqueo, menú de la barra
+    ├── WidgetGrid.swift        Alineación con widgets del sistema y bordes de pantalla
+    ├── MusicController.swift   AppleScript: lectura de estado, carátula y órdenes
+    ├── PlayerModel.swift       Estado observable, avisos de Música, temporizador
+    ├── PlayerView.swift        Interfaz en SwiftUI
+    └── ProgressBar.swift       Barra de progreso (AppKit + Core Animation)
+```
+
+Sin dependencias externas.
+
+## Problemas frecuentes
+
+**Pone «Sin reproducción» aunque está sonando algo.**
+Casi siempre es el permiso de Automatización. Revisa que MusicWidget tenga activada «Música» en Ajustes del Sistema → Privacidad y seguridad → Automatización. Si no aparece en la lista, fuerza que se vuelva a preguntar y abre de nuevo el widget:
+
+```bash
+tccutil reset AppleEvents local.musicwidget
+```
+
+**Después de recompilar vuelve a pedir permiso.**
+Es normal con firma local: para macOS cada compilación es una app distinta.
+
+**Sale una nota musical en vez de la carátula.**
+Con canciones en streaming que no están en la biblioteca, Música a veces no entrega la imagen. Añadir la canción a la biblioteca lo resuelve.
+
+**No consigo hacer clic o arrastrarlo.**
+Comprueba que no esté bloqueado (barra de menús). Si hay una ventana encima, el widget queda detrás por diseño.
+
+**Lo perdí al desconectar un monitor.**
+Barra de menús → Restablecer posición. Al arrancar, si la posición guardada ya no cae en ninguna pantalla, vuelve sola a la esquina inferior derecha.
+
+**No se alinea bien con mis widgets.**
+Los márgenes están en `WidgetGrid.swift` (`gap`, `nativePadding`, `threshold`). Se agradece un aviso con la versión de macOS y cuánto se desvía.
+
+## Desarrollo
+
+```bash
+swift build              # compilación de depuración
+./build.sh               # release + build/MusicWidget.app
+./build.sh install       # lo anterior + copia a /Applications y lo abre
+```
+
+El binario sale para la arquitectura del Mac que compila. Para un binario universal (Apple Silicon + Intel) hace falta Xcode completo:
+
+```bash
+swift build -c release --arch arm64 --arch x86_64
+```
+
+Para repartir la app sin avisos de seguridad haría falta firmarla con un certificado Developer ID y notarizarla, lo que requiere el Apple Developer Program. No está montado todavía.
+
+Pendiente:
+
+- Icono propio de la aplicación.
+- Opción de abrir al iniciar sesión desde el propio menú.
+- Tamaño pequeño (170 × 170) además del mediano.
+- Firma Developer ID y notarización.
+
+## Versiones
+
+El proyecto sigue [versionado semántico](https://semver.org/lang/es/). Cada versión publicada lleva una etiqueta `vX.Y.Z` en git, y todos los cambios quedan anotados con su fecha en [CHANGELOG.md](CHANGELOG.md).
+
+Mientras la versión mayor sea 0, cualquier versión puede cambiar el comportamiento sin previo aviso.
+
+## Licencia
+
+Todos los derechos reservados. Repositorio privado; no se concede permiso de uso ni redistribución salvo acuerdo expreso con el autor.
+
+Apple Music y macOS son marcas de Apple Inc. Este proyecto no está afiliado a Apple.
