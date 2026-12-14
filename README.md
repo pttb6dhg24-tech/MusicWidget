@@ -4,7 +4,7 @@
 
 Reproductor compacto de Apple Music que vive en el escritorio de macOS, a la altura de los widgets del sistema. Muestra la canción actual con su carátula, deja moverse por la pista y controla la reproducción sin tener que traer Música al frente.
 
-Versión actual: **0.4.0** · macOS 13 o posterior · Apple Silicon
+Versión actual: **0.4.1** · macOS 13 o posterior · Apple Silicon
 
 ## Índice
 
@@ -26,6 +26,7 @@ Versión actual: **0.4.0** · macOS 13 o posterior · Apple Silicon
 - Controles de aleatorio, anterior, reproducir/pausa, siguiente y repetir (desactivado → todo → una).
 - Se queda pegado al escritorio: nunca tapa otras ventanas, aparece en todos los espacios y no se mueve con Mission Control.
 - Mide lo mismo que un widget mediano de macOS (364 × 170) y, al soltarlo cerca de otro widget o del borde de la pantalla, se alinea con él.
+- Se atenúa cuando trabajas en otra aplicación y recupera el color al volver al escritorio, como los widgets del sistema.
 - Recuerda dónde lo dejaste. La posición se puede bloquear desde la barra de menús.
 - No tiene icono en el Dock, solo una nota musical en la barra de menús.
 - En reposo no consume CPU: no pregunta nada a Música hasta que Música avisa de un cambio.
@@ -114,11 +115,17 @@ Hay dos canales:
 1. **Avisos.** Música publica la notificación distribuida `com.apple.Music.playerInfo` cada vez que cambia la canción o el estado de reproducción. El widget se limita a escucharla; mientras no llega, no hace nada.
 2. **Consultas y órdenes.** Cuando llega un aviso, un único AppleScript lee de golpe estado, posición, aleatorio, repetición y datos de la pista. Otros scripts de una línea piden la carátula o envían las órdenes de los botones. Todo esto corre en una cola en segundo plano para no frenar la interfaz.
 
+Música publica cada cambio dos veces, con centésimas de diferencia: primero con el estado anterior y después con el nuevo. El widget espera 0,15 s y se queda con el último aviso.
+
 ### El progreso
 
 Música no avisa de por dónde va la canción, así que el widget toma la posición una vez y la proyecta con el reloj del sistema. Un temporizador de medio segundo actualiza los tiempos y existe solo mientras suena algo; en pausa se destruye. Cada diez segundos se vuelve a leer la posición real, por si se movió desde la propia Música.
 
 La barra no se redibuja en cada fotograma: entre un tic y el siguiente la desliza Core Animation.
+
+### El atenuado
+
+Con el estilo de widgets en automático, macOS apaga el color de los widgets cuando hay una ventana activa. El widget hace lo mismo: mira qué aplicación está en primer plano y, si no es Finder ni él mismo, baja la saturación y la opacidad del contenido. Si en Ajustes del Sistema se ha elegido monocromo o color fijo, se respeta.
 
 ### La alineación
 

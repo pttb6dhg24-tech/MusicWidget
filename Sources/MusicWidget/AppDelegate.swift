@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         buildWindow()
         buildStatusItem()
         applyLock()
+        observeDesktopFocus()
     }
 
     // MARK: - Ventana
@@ -128,6 +129,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isMovable = !isLocked
         window.isMovableByWindowBackground = !isLocked
         lockItem.state = isLocked ? .on : .off
+    }
+
+    // MARK: - Atenuado
+
+    /// Los widgets del sistema pierden color y contraste cuando se trabaja en otra app y lo
+    /// recuperan al volver al escritorio. Se imita ese comportamiento para no desentonar.
+    private func observeDesktopFocus() {
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(self, selector: #selector(updateDimming),
+                           name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(updateDimming),
+            name: Notification.Name("com.apple.widgets.appearanceChanged"), object: nil)
+        updateDimming()
+    }
+
+    @objc private func updateDimming() {
+        let dimmed: Bool
+        // Ajustes del Sistema → Escritorio y Dock → Widgets → Estilo de los widgets.
+        switch UserDefaults(suiteName: "com.apple.widgets")?.object(forKey: "widgetAppearance") as? Int {
+        case 0: dimmed = true            // siempre monocromo
+        case 1: dimmed = false           // siempre a todo color
+        default:                         // automático
+            let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            dimmed = !(front == "com.apple.finder" || front == Bundle.main.bundleIdentifier)
+        }
+        guard dimmed != model.isDimmed else { return }
+        withAnimation(.easeInOut(duration: 0.35)) { model.isDimmed = dimmed }
     }
 
     // MARK: - Barra de menús

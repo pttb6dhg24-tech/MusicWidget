@@ -17,6 +17,8 @@ struct PlayerView: View {
         .padding(.horizontal, 18)
         .padding(.top, 18)
         .padding(.bottom, 12)
+        .saturation(model.isDimmed ? 0 : 1)
+        .opacity(model.isDimmed ? 0.6 : 1)
         .frame(width: Self.size.width, height: Self.size.height)
     }
 

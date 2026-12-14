@@ -126,8 +126,9 @@ enum MusicController {
 
     // MARK: - Control
 
-    /// Play/Pausa sí puede abrir Música si está cerrada (es lo que uno espera del botón).
-    static func playPause() { run("playpause") }
+    /// Reproducir sí puede abrir Música si está cerrada (es lo que uno espera del botón).
+    static func play() { run("play") }
+    static func pause() { guard isRunning else { return }; run("pause") }
 
     static func next() { guard isRunning else { return }; run("next track") }
     static func previous() { guard isRunning else { return }; run("previous track") }

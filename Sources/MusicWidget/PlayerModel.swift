@@ -17,6 +17,8 @@ final class PlayerModel: ObservableObject {
     @Published var duration: Double = 0
     @Published var position: Double = 0
     @Published var hasTrack = false
+    /// Aspecto atenuado, como los widgets del sistema cuando hay otra app en primer plano.
+    @Published var isDimmed = false
 
     static let tickInterval: TimeInterval = 0.5
     private static let change = Animation.easeInOut(duration: 0.28)
@@ -37,6 +39,8 @@ final class PlayerModel: ObservableObject {
     private var refreshGeneration = 0
     private var pendingRefresh: DispatchWorkItem?
     private var pendingVerify: DispatchWorkItem?
+    private var announcedPlaying: Bool?
+    private var lastToggle = Date.distantPast
 
     init() {
         let dnc = DistributedNotificationCenter.default()
@@ -68,19 +72,26 @@ final class PlayerModel: ObservableObject {
         // Al cerrar Música llega un "Stopped": no hay que preguntarle nada o se relanzaría.
         let state = info?["Player State"] as? String
         if state == "Stopped" {
+            pendingRefresh?.cancel()
             setPlaying(false)
             return
         }
-        // El aviso es la fuente fiable del estado de reproducción: llega cuando ya ha cambiado.
-        if let state {
-            setPlaying(state == "Playing")
-            holdUntil = max(holdUntil, Date().addingTimeInterval(0.3))
-        }
-        // Música suele mandar varios avisos seguidos; se agrupan en una sola consulta.
+        // Música emite DOS avisos por cada cambio, separados por centésimas: el primero aún
+        // lleva el estado anterior y el segundo, el nuevo. Se espera un instante y solo se
+        // aplica el último; obedecer al primero hacía parpadear el botón.
+        if let state { announcedPlaying = (state == "Playing") }
         pendingRefresh?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.refresh() }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if let playing = self.announcedPlaying {
+                self.announcedPlaying = nil
+                self.setPlaying(playing)
+                self.holdUntil = max(self.holdUntil, Date().addingTimeInterval(0.3))
+            }
+            self.refresh()
+        }
         pendingRefresh = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
 
     private func setPlaying(_ playing: Bool) {
@@ -203,9 +214,17 @@ final class PlayerModel: ObservableObject {
     // MARK: - Acciones (la interfaz cambia al instante; Música confirma después)
 
     func playPause() {
+        // Protege de dobles pulsaciones accidentales: dos órdenes seguidas se anularían.
+        let now = Date()
+        guard now.timeIntervalSince(lastToggle) > 0.25 else { return }
+        lastToggle = now
+
         beginUserAction()
-        setPlaying(!isPlaying)
-        MusicController.playPause()
+        let shouldPlay = !isPlaying
+        setPlaying(shouldPlay)
+        // Órdenes explícitas en vez de alternar: el resultado no depende de lo que
+        // Música crea que está haciendo en ese instante.
+        if shouldPlay { MusicController.play() } else { MusicController.pause() }
     }
 
     func next() { MusicController.next() }

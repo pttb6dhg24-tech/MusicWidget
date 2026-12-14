@@ -6,6 +6,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.4.1] - 2026-12-14
+
+### Añadido
+- El widget se atenúa y pierde el color cuando hay otra aplicación en primer plano, igual que los widgets del sistema, y lo recupera al volver al escritorio o al pulsarlo. Respeta el estilo de widgets elegido en Ajustes del Sistema.
+
+### Corregido
+- El botón de reproducir/pausa seguía parpadeando. Música emite dos avisos por cada cambio, el primero todavía con el estado anterior; ahora solo se aplica el último.
+- Reproducir y pausar envían órdenes explícitas en lugar de alternar, y se ignoran las dobles pulsaciones accidentales.
+
 ## [0.4.0] - 2026-12-14
 
 ### Añadido
@@ -54,7 +63,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.4.0...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.1
 [0.4.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.0
 [0.3.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.3.1
 [0.3.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.3.0
