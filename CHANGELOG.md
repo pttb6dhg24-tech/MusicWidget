@@ -6,6 +6,22 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.5.0] - 2026-12-14
+
+### Añadido
+- El widget muestra y controla también lo que suena en otras aplicaciones: un vídeo en el navegador, Spotify, un pódcast. Título, autor, progreso, reproducir/pausa, anterior, siguiente y salto dentro del contenido.
+- El icono de la app de origen aparece arriba a la derecha y, a falta de miniatura, en el lugar de la carátula.
+- Las funciones que la app de origen no admite se muestran apagadas y con una cruz, y no responden: aleatorio y repetir fuera de Música, y la barra de progreso en contenidos sin duración (directos).
+
+### Cambiado
+- La ventana vuelve a ser una ventana normal en lugar de un panel no activable. Pulsar el widget activa de nuevo la app, pero sigue sin poder recibir teclado.
+
+### Corregido
+- El widget se colaba en los espacios a pantalla completa y desaparecía con un parpadeo al cambiar de espacio. Era efecto del panel no activable de la 0.4.2; ya no entra en esos espacios.
+
+### Eliminado
+- La detección de espacios a pantalla completa de la 0.4.3, que ya no hace falta.
+
 ## [0.4.3] - 2026-12-14
 
 ### Corregido
@@ -77,7 +93,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.4.3...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.5.0
 [0.4.3]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.3
 [0.4.2]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.2
 [0.4.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.1

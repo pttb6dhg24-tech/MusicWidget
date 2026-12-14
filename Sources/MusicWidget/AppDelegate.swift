@@ -2,10 +2,10 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// Panel sin bordes que recibe clics sin activar la app ni quedarse con el teclado:
-/// pulsar el widget no quita el foco a la aplicación en la que se está trabajando,
-/// y ninguna tecla puede accionar sus botones.
-final class WidgetWindow: NSPanel {
+/// Ventana sin bordes que recibe clics pero nunca se queda con el teclado, de modo que
+/// ninguna tecla puede accionar sus botones. Es una ventana normal y no un panel flotante
+/// a propósito: los paneles no activables se cuelan en los espacios a pantalla completa.
+final class WidgetWindow: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
@@ -42,12 +42,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         set { defaults.set(newValue, forKey: Keys.locked) }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        model.shutdown()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildWindow()
         buildStatusItem()
         applyLock()
         observeDesktopFocus()
-        observeSpaces()
     }
 
     // MARK: - Ventana
@@ -56,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let size = PlayerView.size
         window = WidgetWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.borderless, .nonactivatingPanel],
+            styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
@@ -66,8 +69,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.backgroundColor = .clear
         window.hasShadow = false
         window.isReleasedWhenClosed = false
-        window.isFloatingPanel = false
-        window.becomesKeyOnlyIfNeeded = true
         window.hidesOnDeactivate = false
         window.appearance = NSAppearance(named: .darkAqua)
 
@@ -87,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = blur
 
         window.setFrameOrigin(restoredOrigin(for: size))
+        window.orderFront(nil)
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowDidMove),
@@ -137,28 +139,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isMovable = !isLocked
         window.isMovableByWindowBackground = !isLocked
         lockItem.state = isLocked ? .on : .off
-    }
-
-    // MARK: - Pantalla completa
-
-    /// Un widget de escritorio no pinta nada sobre una app a pantalla completa: al entrar en
-    /// uno de esos espacios se retira la ventana y al volver a un escritorio se repone.
-    private func observeSpaces() {
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(updateVisibility),
-            name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(updateVisibility),
-            name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        updateVisibility()
-    }
-
-    @objc private func updateVisibility() {
-        if Spaces.isFullScreenActive(on: window.screen ?? NSScreen.main) {
-            window.orderOut(nil)
-        } else if !window.isVisible {
-            window.orderFront(nil)
-        }
     }
 
     // MARK: - Atenuado

@@ -2,9 +2,9 @@
 
 # MusicWidget
 
-Reproductor compacto de Apple Music que vive en el escritorio de macOS, a la altura de los widgets del sistema. Muestra la canción actual con su carátula, deja moverse por la pista y controla la reproducción sin tener que traer Música al frente.
+Reproductor compacto que vive en el escritorio de macOS, a la altura de los widgets del sistema. Está pensado para Apple Music, con carátula y todos sus controles, y además muestra y controla lo que suene en cualquier otra aplicación: un vídeo en el navegador, Spotify, un pódcast.
 
-Versión actual: **0.4.3** · macOS 13 o posterior · Apple Silicon
+Versión actual: **0.5.0** · macOS 13 o posterior · Apple Silicon
 
 ## Índice
 
@@ -26,6 +26,7 @@ Versión actual: **0.4.3** · macOS 13 o posterior · Apple Silicon
 - Controles de aleatorio, anterior, reproducir/pausa, siguiente y repetir (desactivado → todo → una).
 - Se queda pegado al escritorio: nunca tapa otras ventanas, aparece en todos los espacios y no se mueve con Mission Control.
 - Mide lo mismo que un widget mediano de macOS (364 × 170) y, al soltarlo cerca de otro widget o del borde de la pantalla, se alinea con él.
+- Reconoce también lo que suena fuera de Música y deja pausarlo, saltar y moverse por él. Lo que esa app no admite aparece apagado y con una cruz.
 - Se atenúa cuando trabajas en otra aplicación y recupera el color al volver al escritorio, como los widgets del sistema.
 - Recuerda dónde lo dejaste. La posición se puede bloquear desde la barra de menús.
 - No tiene icono en el Dock, solo una nota musical en la barra de menús.
@@ -38,7 +39,7 @@ Versión actual: **0.4.3** · macOS 13 o posterior · Apple Silicon
 | Sistema | macOS 13 Ventura o posterior |
 | Procesador | Apple Silicon (ver [Desarrollo](#desarrollo) para Intel) |
 | Para compilar | Command Line Tools de Xcode (`xcode-select --install`) |
-| App | Música (Apple Music), la que viene con el sistema |
+| App | Música (Apple Music) para todas las funciones; cualquier otra app con funciones básicas |
 
 No hace falta Xcode completo ni cuenta de desarrollador.
 
@@ -102,11 +103,9 @@ El botón de reproducir abre Música si estaba cerrada. El resto de botones no h
 
 ### La ventana
 
-Es un `NSPanel` sin bordes y no activable (los clics le llegan sin que la app pase a primer plano ni robe el teclado), colocado un nivel por encima de los iconos del escritorio (`kCGDesktopIconWindowLevel + 1`). Ahí queda por detrás de cualquier ventana de aplicación pero sigue recibiendo clics. Un nivel más abajo, pegada al fondo de pantalla, la ventana se vería pero Finder se quedaría con el ratón.
+Es una `NSWindow` sin bordes que nunca acepta el teclado, colocada un nivel por encima de los iconos del escritorio (`kCGDesktopIconWindowLevel + 1`). Ahí queda por detrás de cualquier ventana de aplicación pero sigue recibiendo clics. Un nivel más abajo, pegada al fondo de pantalla, la ventana se vería pero Finder se quedaría con el ratón.
 
 El comportamiento `[.canJoinAllSpaces, .stationary, .ignoresCycle]` la mantiene en todos los espacios, quieta durante Mission Control y fuera del ciclo de ⌘`.
-
-En los espacios a pantalla completa el widget se oculta. macOS no ofrece una forma pública de saber qué tipo de espacio está activo, así que se pregunta al servidor de ventanas (`CGSCopyManagedDisplaySpaces`); si esa función desapareciera en una versión futura, el widget simplemente no se ocultaría.
 
 El fondo es un `NSVisualEffectView` con material `.hudWindow` y esquinas de radio 22. Encima va la interfaz en SwiftUI.
 
@@ -118,6 +117,19 @@ Hay dos canales:
 2. **Consultas y órdenes.** Cuando llega un aviso, un único AppleScript lee de golpe estado, posición, aleatorio, repetición y datos de la pista. Otros scripts de una línea piden la carátula o envían las órdenes de los botones. Todo esto corre en una cola en segundo plano para no frenar la interfaz.
 
 Música publica cada cambio dos veces, con centésimas de diferencia: primero con el estado anterior y después con el nuevo. El widget espera 0,15 s y se queda con el último aviso.
+
+### Otras aplicaciones
+
+macOS sabe en todo momento qué app es «lo que suena» (lo que muestra el Centro de control), pero no ofrece una API pública para consultarlo, y desde macOS 15.4 el framework privado que lo gestiona, MediaRemote, solo responde a procesos firmados por Apple. El widget lo resuelve con un proceso auxiliar de `osascript`, que sí lo está: vive mientras vive el widget, consulta cada segundo si suena algo y cada tres si no, y solo informa cuando el contenido cambia. Las órdenes (reproducir, pausar, anterior, siguiente, saltar) salen por la misma vía.
+
+Qué fuente se muestra: la otra app cuando el sistema la da como «lo que suena», salvo que esté en pausa y Música esté sonando. Con Música se usa siempre el canal propio, que es más completo.
+
+Limitaciones de esta vía:
+
+- No entrega la miniatura del contenido; se muestra el icono de la app.
+- Aleatorio y repetir no existen fuera de Música.
+- Anterior y siguiente dependen de que la app los atienda; en una web con un solo vídeo no hacen nada.
+- Es una vía no oficial. Si una versión futura de macOS la cierra, el widget seguirá funcionando solo con Música.
 
 ### El progreso
 
@@ -148,7 +160,7 @@ MusicWidget/
     ├── main.swift              Punto de entrada
     ├── AppDelegate.swift       Ventana, posición, bloqueo, inicio de sesión, menú de la barra
     ├── WidgetGrid.swift        Alineación con widgets del sistema y bordes de pantalla
-    ├── Spaces.swift            Detección de espacios a pantalla completa
+    ├── SystemNowPlaying.swift  Lo que suena en otras apps: lectura y órdenes
     ├── MusicController.swift   AppleScript: lectura de estado, carátula y órdenes
     ├── PlayerModel.swift       Estado observable, avisos de Música, temporizador
     ├── PlayerView.swift        Interfaz en SwiftUI
@@ -168,6 +180,12 @@ tccutil reset AppleEvents local.musicwidget
 
 **Después de recompilar vuelve a pedir permiso.**
 Es normal con firma local: para macOS cada compilación es una app distinta.
+
+**No reconoce lo que suena en el navegador u otra app.**
+Solo se reconoce lo que el propio macOS muestra en el Centro de control como «Ahora suena». Si ahí no aparece, el widget tampoco lo verá.
+
+**Aparece una cruz en aleatorio y repetir.**
+Lo que suena no viene de Música y esa app no ofrece esas funciones. Vuelven en cuanto suene Música.
 
 **Sale una nota musical en vez de la carátula.**
 Con canciones en streaming que no están en la biblioteca, Música a veces no entrega la imagen. Añadir la canción a la biblioteca lo resuelve.

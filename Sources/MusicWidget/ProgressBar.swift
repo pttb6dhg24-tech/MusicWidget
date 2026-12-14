@@ -6,6 +6,7 @@ import SwiftUI
 /// Además el arrastre sobre ella no mueve la ventana y funciona al primer clic.
 struct ProgressBar: NSViewRepresentable {
     var fraction: Double
+    var isEnabled = true
     var onScrub: (_ fraction: Double, _ commit: Bool) -> Void
 
     func makeNSView(context: Context) -> ProgressBarView {
@@ -16,6 +17,7 @@ struct ProgressBar: NSViewRepresentable {
 
     func updateNSView(_ view: ProgressBarView, context: Context) {
         view.onScrub = onScrub
+        view.isEnabled = isEnabled
         view.fraction = fraction
     }
 }
@@ -36,6 +38,15 @@ final class ProgressBarView: NSView {
                 // Salto (cambio de canción, búsqueda, resincronización).
                 updateFill(duration: 0.25, linear: false)
             }
+        }
+    }
+
+    /// Desactivada no responde al ratón y se ve más apagada (contenido sin duración).
+    var isEnabled = true {
+        didSet {
+            guard isEnabled != oldValue else { return }
+            if !isEnabled { isDragging = false }
+            layer?.opacity = isEnabled ? 1 : 0.45
         }
     }
 
@@ -101,15 +112,18 @@ final class ProgressBarView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        guard isEnabled else { return }
         isDragging = true
         onScrub?(value(for: event), false)
     }
 
     override func mouseDragged(with event: NSEvent) {
+        guard isDragging else { return }
         onScrub?(value(for: event), false)
     }
 
     override func mouseUp(with event: NSEvent) {
+        guard isDragging else { return }
         onScrub?(value(for: event), true)
         isDragging = false
     }

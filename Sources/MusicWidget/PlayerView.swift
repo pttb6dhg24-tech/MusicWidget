@@ -39,9 +39,25 @@ struct PlayerView: View {
                     .id(subtitle)
                     .transition(.opacity)
             }
+            sourceBadge
+        }
+    }
+
+    /// Arriba a la derecha: la onda con Música, o el icono de la app que está sonando.
+    @ViewBuilder private var sourceBadge: some View {
+        if model.isExternal, let icon = model.sourceIcon {
+            Image(nsImage: icon)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 22, height: 22)
+                .opacity(model.isPlaying ? 1 : 0.6)
+                .help(model.sourceName)
+                .transition(.opacity)
+        } else {
             Image(systemName: "waveform")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(.white.opacity(model.isPlaying ? 0.75 : 0.4))
+                .transition(.opacity)
         }
     }
 
@@ -60,6 +76,16 @@ struct PlayerView: View {
                     .frame(width: 52, height: 52)
                     .id(model.artworkID)
                     .transition(.opacity)
+            } else if model.isExternal, let icon = model.sourceIcon {
+                // Las demás apps no entregan miniatura por esta vía: se muestra su icono.
+                ZStack {
+                    Color.white.opacity(0.12)
+                    Image(nsImage: icon)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 40, height: 40)
+                }
+                .transition(.opacity)
             } else {
                 ZStack {
                     Color.white.opacity(0.12)
@@ -80,14 +106,19 @@ struct PlayerView: View {
         VStack(spacing: 2) {
             ProgressBar(
                 fraction: model.duration > 0 ? model.position / model.duration : 0,
+                isEnabled: model.canSeek,
                 onScrub: { model.scrub(to: $0, commit: $1) }
             )
             .frame(height: 14)
+            .help(model.canSeek || !model.hasTrack ? "" : "Este contenido no permite moverse por la reproducción")
 
             HStack {
                 Text(Self.format(model.position))
                 Spacer()
-                Text("-" + Self.format(max(0, model.duration - model.position)))
+                // Sin duración conocida (un directo, por ejemplo) no hay tiempo restante.
+                Text(model.canSeek || !model.hasTrack
+                     ? "-" + Self.format(max(0, model.duration - model.position))
+                     : "--:--")
             }
             .font(.system(size: 11, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.55))
@@ -102,9 +133,15 @@ struct PlayerView: View {
 
     // MARK: - Fila inferior
 
+    private var unavailableHelp: String {
+        model.sourceName.isEmpty ? "No disponible con esta app" : "No disponible con \(model.sourceName)"
+    }
+
     private var controls: some View {
         HStack(spacing: 0) {
-            ControlButton(symbol: "shuffle", size: 14, active: model.shuffle, help: "Aleatorio") {
+            ControlButton(symbol: "shuffle", size: 14, active: model.shuffle,
+                          unavailable: !model.canShuffleAndRepeat,
+                          help: model.canShuffleAndRepeat ? "Aleatorio" : unavailableHelp) {
                 model.toggleShuffle()
             }
             Spacer()
@@ -119,7 +156,9 @@ struct PlayerView: View {
             Spacer()
             ControlButton(
                 symbol: model.repeatMode == .one ? "repeat.1" : "repeat",
-                size: 14, active: model.repeatMode != .off, help: "Repetir"
+                size: 14, active: model.repeatMode != .off,
+                unavailable: !model.canShuffleAndRepeat,
+                help: model.canShuffleAndRepeat ? "Repetir" : unavailableHelp
             ) {
                 model.cycleRepeat()
             }
@@ -135,6 +174,8 @@ private struct ControlButton: View {
     let size: CGFloat
     /// nil = botón de transporte (siempre blanco); true/false = conmutador (resaltado/atenuado).
     var active: Bool? = nil
+    /// La app que suena no admite esta función: el botón se apaga, lleva una cruz y no responde.
+    var unavailable = false
     let help: String
     let action: () -> Void
 
@@ -143,12 +184,22 @@ private struct ControlButton: View {
             Image(systemName: symbol)
                 .symbolReplaceTransition()
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(color)
+                .foregroundStyle(unavailable ? Color.white.opacity(0.28) : color)
                 .frame(minWidth: 26, minHeight: 30)
+                .overlay(alignment: .bottomTrailing) {
+                    if unavailable {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 7, weight: .heavy))
+                            .foregroundStyle(.white.opacity(0.75))
+                            .offset(x: 1, y: -5)
+                            .transition(.opacity)
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .focusable(false)
+        .disabled(unavailable)
         .help(help)
     }
 

@@ -17,6 +17,22 @@ final class PlayerModel: ObservableObject {
     @Published var duration: Double = 0
     @Published var position: Double = 0
     @Published var hasTrack = false
+    /// De dónde viene lo que se muestra: Música o cualquier otra app.
+    enum Source: Equatable {
+        case music
+        case other(bundleID: String)
+    }
+
+    @Published var source = Source.music
+    @Published var sourceName = ""
+    @Published var sourceIcon: NSImage?
+
+    var isExternal: Bool { source != .music }
+    /// Aleatorio y repetir solo existen en Música.
+    var canShuffleAndRepeat: Bool { !isExternal }
+    /// Sin duración conocida (directos, algunas webs) no hay por dónde moverse.
+    var canSeek: Bool { hasTrack && duration > 0 }
+
     /// Aspecto atenuado, como los widgets del sistema cuando hay otra app en primer plano.
     @Published var isDimmed = false
     /// Verdadero mientras se arrastra el widget; los botones se ignoran hasta soltarlo.
@@ -42,6 +58,9 @@ final class PlayerModel: ObservableObject {
     private var pendingRefresh: DispatchWorkItem?
     private var pendingVerify: DispatchWorkItem?
     private var announcedPlaying: Bool?
+    private let system = SystemNowPlaying()
+    private var external: SystemNowPlaying.Info?
+    private var musicPlaying = false
     private var lastToggle = Date.distantPast
 
     init() {
@@ -59,13 +78,78 @@ final class PlayerModel: ObservableObject {
             object: nil, queue: .main
         ) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            if app?.bundleIdentifier == MusicController.bundleID { self?.clear() }
+            guard let self, app?.bundleIdentifier == MusicController.bundleID else { return }
+            self.musicPlaying = false
+            if !self.isExternal { self.clear() }
+            self.reevaluateSource()
         })
         observers.append(wnc.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.refresh() })
 
+        system.onChange = { [weak self] info in
+            self?.external = info
+            self?.reevaluateSource()
+        }
+        system.start()
+
         refresh()
+    }
+
+    /// Detiene el proceso auxiliar; se llama al salir de la app.
+    func shutdown() { system.stop() }
+
+    // MARK: - Fuente activa
+
+    /// Decide qué se muestra. Manda la otra app cuando el sistema la da como «lo que suena»,
+    /// salvo que esté en pausa y Música esté sonando.
+    private func reevaluateSource() {
+        if let info = external, !(musicPlaying && !info.isPlaying) {
+            showExternal(info)
+        } else if isExternal {
+            withAnimation(Self.change) {
+                source = .music
+                sourceName = ""
+                sourceIcon = nil
+            }
+            trackID = "" // fuerza a recargar datos y carátula de Música
+            refresh()
+        }
+    }
+
+    private func showExternal(_ info: SystemNowPlaying.Info) {
+        let id = "ext:\(info.bundleID):\(info.title)"
+        let changed = id != trackID
+        let holding = Date() < holdUntil
+        let playChanged = !holding && isPlaying != info.isPlaying
+
+        withAnimation(changed ? Self.change : Self.toggle) {
+            if source != .other(bundleID: info.bundleID) {
+                source = .other(bundleID: info.bundleID)
+                sourceName = SystemNowPlaying.appName(for: info.bundleID)
+                sourceIcon = SystemNowPlaying.appIcon(for: info.bundleID)
+            }
+            if changed {
+                hasTrack = true
+                title = info.title
+                artist = info.artist.isEmpty ? sourceName : info.artist
+                album = info.album
+                shuffle = false
+                repeatMode = .off
+                if artwork != nil { artwork = nil; artworkID += 1 }
+            }
+            if playChanged { isPlaying = info.isPlaying }
+        }
+        trackID = id
+        duration = info.duration
+
+        // Solo se recoloca el progreso si de verdad ha habido un salto; si no, tiembla.
+        let real = info.currentElapsed
+        let shown = basePosition + (isPlaying ? Date().timeIntervalSince(baseDate) : 0)
+        if !isScrubbing, !holding, changed || playChanged || abs(real - shown) > 1.5 {
+            rebase(real)
+        }
+        updateTimer()
     }
 
     // MARK: - Sincronización
@@ -75,7 +159,7 @@ final class PlayerModel: ObservableObject {
         let state = info?["Player State"] as? String
         if state == "Stopped" {
             pendingRefresh?.cancel()
-            setPlaying(false)
+            musicReported(playing: false)
             return
         }
         // Música emite DOS avisos por cada cambio, separados por centésimas: el primero aún
@@ -87,13 +171,23 @@ final class PlayerModel: ObservableObject {
             guard let self else { return }
             if let playing = self.announcedPlaying {
                 self.announcedPlaying = nil
-                self.setPlaying(playing)
-                self.holdUntil = max(self.holdUntil, Date().addingTimeInterval(0.3))
+                self.musicReported(playing: playing)
+                if !self.isExternal {
+                    self.holdUntil = max(self.holdUntil, Date().addingTimeInterval(0.3))
+                }
             }
             self.refresh()
         }
         pendingRefresh = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    }
+
+    /// Música ha anunciado su estado. Si lo que se muestra es otra app, solo cuenta para
+    /// decidir la fuente.
+    private func musicReported(playing: Bool) {
+        musicPlaying = playing
+        if !isExternal { setPlaying(playing) }
+        reevaluateSource()
     }
 
     private func setPlaying(_ playing: Bool) {
@@ -108,8 +202,15 @@ final class PlayerModel: ObservableObject {
         let generation = refreshGeneration
         MusicController.fetchSnapshot { [weak self] snapshot in
             guard let self, generation == self.refreshGeneration else { return }
-            guard let snapshot else { self.clear(); return }
-            self.apply(snapshot)
+            guard let snapshot else {
+                self.musicPlaying = false
+                if !self.isExternal { self.clear() }
+                self.reevaluateSource()
+                return
+            }
+            if Date() >= self.holdUntil || self.isExternal { self.musicPlaying = snapshot.isPlaying }
+            if !self.isExternal { self.apply(snapshot) }
+            self.reevaluateSource()
         }
     }
 
@@ -202,7 +303,7 @@ final class PlayerModel: ObservableObject {
         guard !isScrubbing else { return }
         ticks += 1
         // Resincroniza cada ~10 s por si se movió la posición desde Música (no emite notificación).
-        if ticks % 20 == 0 {
+        if ticks % 20 == 0, !isExternal {
             MusicController.fetchPosition { [weak self] real, date in
                 guard let self, let real, self.isPlaying, !self.isScrubbing,
                       Date() >= self.holdUntil else { return }
@@ -222,33 +323,40 @@ final class PlayerModel: ObservableObject {
         guard now.timeIntervalSince(lastToggle) > 0.25 else { return }
         lastToggle = now
 
-        beginUserAction()
         let shouldPlay = !isPlaying
-        setPlaying(shouldPlay)
         // Órdenes explícitas en vez de alternar: el resultado no depende de lo que
-        // Música crea que está haciendo en ese instante.
-        if shouldPlay { MusicController.play() } else { MusicController.pause() }
+        // el reproductor crea que está haciendo en ese instante.
+        if isExternal {
+            holdUntil = Date().addingTimeInterval(2.0)
+            setPlaying(shouldPlay)
+            SystemNowPlaying.send(shouldPlay ? .play : .pause)
+        } else {
+            beginUserAction()
+            musicPlaying = shouldPlay
+            setPlaying(shouldPlay)
+            if shouldPlay { MusicController.play() } else { MusicController.pause() }
+        }
     }
 
     func next() {
         guard !isWindowDragging else { return }
-        MusicController.next()
+        if isExternal { SystemNowPlaying.send(.next) } else { MusicController.next() }
     }
 
     func previous() {
         guard !isWindowDragging else { return }
-        MusicController.previous()
+        if isExternal { SystemNowPlaying.send(.previous) } else { MusicController.previous() }
     }
 
     func toggleShuffle() {
-        guard !isWindowDragging else { return }
+        guard !isWindowDragging, canShuffleAndRepeat else { return }
         beginUserAction()
         withAnimation(Self.toggle) { shuffle.toggle() }
         MusicController.setShuffle(shuffle)
     }
 
     func cycleRepeat() {
-        guard !isWindowDragging else { return }
+        guard !isWindowDragging, canShuffleAndRepeat else { return }
         beginUserAction()
         withAnimation(Self.toggle) { repeatMode = repeatMode.next }
         MusicController.setRepeat(repeatMode)
@@ -266,12 +374,17 @@ final class PlayerModel: ObservableObject {
 
     /// `fraction` en 0...1. Mientras se arrastra solo se previsualiza; al soltar se aplica.
     func scrub(to fraction: Double, commit: Bool) {
-        guard duration > 0 else { return }
+        guard canSeek else { return }
         let target = max(0, min(1, fraction)) * duration
         isScrubbing = !commit
         if commit {
-            holdUntil = max(holdUntil, Date().addingTimeInterval(0.5))
-            MusicController.seek(to: target)
+            if isExternal {
+                holdUntil = max(holdUntil, Date().addingTimeInterval(2.0))
+                SystemNowPlaying.seek(to: target)
+            } else {
+                holdUntil = max(holdUntil, Date().addingTimeInterval(0.5))
+                MusicController.seek(to: target)
+            }
             rebase(target)
         } else {
             position = target
