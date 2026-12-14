@@ -1,10 +1,24 @@
-<img src="Support/icon-preview.png" width="96" alt="Icono de MusicWidget">
+<p align="center">
+  <img src="Support/icon-preview.png" width="128" alt="Icono de MusicWidget">
+</p>
 
-# MusicWidget
+<h1 align="center">MusicWidget</h1>
+
+<p align="center">
+  Lo que suena en tu Mac, en el escritorio y a un clic.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.6.0-e8365d" alt="Versión 0.6.0">
+  <img src="https://img.shields.io/badge/macOS-13%2B-1d1d1f" alt="macOS 13 o posterior">
+  <img src="https://img.shields.io/badge/Apple%20Silicon-arm64-1d1d1f" alt="Apple Silicon">
+  <img src="https://img.shields.io/badge/Swift-5.9-f05138" alt="Swift 5.9">
+  <img src="https://img.shields.io/badge/dependencias-ninguna-2ea44f" alt="Sin dependencias">
+</p>
+
+---
 
 Reproductor compacto que vive en el escritorio de macOS, a la altura de los widgets del sistema. Está pensado para Apple Music, con carátula y todos sus controles, y además muestra y controla lo que suene en cualquier otra aplicación: un vídeo en el navegador, Spotify, un pódcast.
-
-Versión actual: **0.5.2** · macOS 13 o posterior · Apple Silicon
 
 ## Índice
 
@@ -38,22 +52,33 @@ Versión actual: **0.5.2** · macOS 13 o posterior · Apple Silicon
 |---|---|
 | Sistema | macOS 13 Ventura o posterior |
 | Procesador | Apple Silicon (ver [Desarrollo](#desarrollo) para Intel) |
-| Para compilar | Command Line Tools de Xcode (`xcode-select --install`) |
+| Para compilar | Command Line Tools de Xcode (`xcode-select --install`); no hacen falta si se instala desde el `.dmg` |
 | App | Música (Apple Music) para todas las funciones; cualquier otra app con funciones básicas |
 
 No hace falta Xcode completo ni cuenta de desarrollador.
 
 ## Instalación
 
-### Desde el código (recomendado)
+### Arrastrando la app (lo más sencillo)
+
+1. Descarga `MusicWidget-x.y.z.dmg` desde la sección [Releases](https://github.com/pttb6dhg24-tech/MusicWidget/releases).
+2. Ábrelo con doble clic.
+3. Arrastra **MusicWidget** sobre la carpeta **Aplicaciones**.
+4. Ábrelo desde Launchpad o Spotlight.
+
+La app no está notarizada por Apple, así que la primera vez macOS la bloqueará. Para autorizarla: intenta abrirla, ve a **Ajustes del Sistema → Privacidad y seguridad**, baja hasta el aviso sobre MusicWidget y pulsa **Abrir igualmente**. Solo hace falta una vez.
+
+### Desde el código
+
+Hacen falta las Command Line Tools (`xcode-select --install`). Al compilarlo en tu propio Mac no aparece ningún aviso de seguridad.
 
 ```bash
-git clone git@github.com:pttb6dhg24-tech/MusicWidget.git
+git clone https://github.com/pttb6dhg24-tech/MusicWidget.git
 cd MusicWidget
 ./build.sh install
 ```
 
-`install` compila en modo release, copia `MusicWidget.app` a `/Applications` y lo abre. Al compilarlo en tu propio Mac, macOS no muestra avisos de seguridad.
+`install` compila en modo release, copia `MusicWidget.app` a `/Applications` y lo abre.
 
 Si solo quieres generar la app sin instalarla:
 
@@ -73,10 +98,6 @@ Si se rechazó por error, se puede cambiar en **Ajustes del Sistema → Privacid
 Icono de la barra de menús → **Abrir al iniciar sesión**. La app tiene que estar en la carpeta Aplicaciones.
 
 Se puede desactivar desde el mismo menú o en **Ajustes del Sistema → General → Ítems de inicio**.
-
-### Si te pasan la app ya compilada
-
-La app va firmada solo de forma local, así que en otro Mac el sistema la bloqueará al primer intento. Para abrirla: intenta abrirla una vez, ve a **Ajustes del Sistema → Privacidad y seguridad** y pulsa **Abrir igualmente**. Solo hace falta la primera vez.
 
 ### Desinstalar
 
@@ -209,6 +230,7 @@ Los márgenes están en `WidgetGrid.swift` (`gap`, `nativePadding`, `threshold`)
 swift build              # compilación de depuración
 ./build.sh               # release + build/MusicWidget.app
 ./build.sh install       # lo anterior + copia a /Applications y lo abre
+./build.sh dmg           # lo anterior + imagen de disco en build/ para repartir
 ./Support/make-icon.sh   # regenera el icono si se cambia su dibujo
 ```
 
@@ -217,6 +239,8 @@ El binario sale para la arquitectura del Mac que compila. Para un binario univer
 ```bash
 swift build -c release --arch arm64 --arch x86_64
 ```
+
+Cada versión publicada lleva su `.dmg` adjunto en Releases; se genera con `./build.sh dmg`.
 
 Para repartir la app sin avisos de seguridad haría falta firmarla con un certificado Developer ID y notarizarla, lo que requiere el Apple Developer Program. No está montado todavía.
 

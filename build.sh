@@ -3,6 +3,7 @@
 #
 #   ./build.sh            compila y empaqueta
 #   ./build.sh install    además lo copia a /Applications y lo abre
+#   ./build.sh dmg        además crea la imagen de disco para repartirlo
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -38,4 +39,16 @@ if [[ "${1:-}" == "install" ]]; then
     cp -R "$APP" "$DEST"
     open "$DEST"
     echo "Instalado en $DEST"
+fi
+
+if [[ "${1:-}" == "dmg" ]]; then
+    # Imagen de disco clásica: la app junto a un acceso a Aplicaciones, para arrastrarla.
+    DMG="build/MusicWidget-$VERSION.dmg"
+    STAGE="$(mktemp -d)"
+    trap 'rm -rf "$STAGE"' EXIT
+    cp -R "$APP" "$STAGE/"
+    ln -s /Applications "$STAGE/Applications"
+    rm -f "$DMG"
+    hdiutil create -volname "MusicWidget" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+    echo "Imagen de disco: $DMG"
 fi
