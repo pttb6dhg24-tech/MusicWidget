@@ -2,7 +2,7 @@
 
 Reproductor compacto de Apple Music que vive en el escritorio de macOS, a la altura de los widgets del sistema. Muestra la canción actual con su carátula, deja moverse por la pista y controla la reproducción sin tener que traer Música al frente.
 
-Versión actual: **0.3.0** · macOS 13 o posterior · Apple Silicon
+Versión actual: **0.3.1** · macOS 13 o posterior · Apple Silicon
 
 ## Índice
 

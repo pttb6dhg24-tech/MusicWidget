@@ -29,8 +29,14 @@ final class PlayerModel: ObservableObject {
     private var timer: Timer?
     private var ticks = 0
     private var observers: [NSObjectProtocol] = []
-    /// Tras una acción del usuario se ignoran lecturas que salieron antes de ella.
-    private var lastUserAction = Date.distantPast
+    /// Música tarda unas décimas en reflejar una orden: si se le pregunta justo después,
+    /// todavía contesta el estado anterior. Hasta esta fecha no se aceptan de las lecturas
+    /// los valores que el usuario acaba de cambiar (reproducción, aleatorio, repetir).
+    private var holdUntil = Date.distantPast
+    /// Solo se aplica la respuesta de la consulta más reciente.
+    private var refreshGeneration = 0
+    private var pendingRefresh: DispatchWorkItem?
+    private var pendingVerify: DispatchWorkItem?
 
     init() {
         let dnc = DistributedNotificationCenter.default()
@@ -60,20 +66,36 @@ final class PlayerModel: ObservableObject {
 
     private func handlePlayerInfo(_ info: [AnyHashable: Any]?) {
         // Al cerrar Música llega un "Stopped": no hay que preguntarle nada o se relanzaría.
-        if (info?["Player State"] as? String) == "Stopped" {
-            withAnimation(Self.toggle) { isPlaying = false }
-            updateTimer()
+        let state = info?["Player State"] as? String
+        if state == "Stopped" {
+            setPlaying(false)
             return
         }
-        refresh()
+        // El aviso es la fuente fiable del estado de reproducción: llega cuando ya ha cambiado.
+        if let state {
+            setPlaying(state == "Playing")
+            holdUntil = max(holdUntil, Date().addingTimeInterval(0.3))
+        }
+        // Música suele mandar varios avisos seguidos; se agrupan en una sola consulta.
+        pendingRefresh?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.refresh() }
+        pendingRefresh = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: work)
+    }
+
+    private func setPlaying(_ playing: Bool) {
+        guard isPlaying != playing else { return }
+        withAnimation(Self.toggle) { isPlaying = playing }
+        rebase(position)
+        updateTimer()
     }
 
     func refresh() {
-        let requested = Date()
+        refreshGeneration += 1
+        let generation = refreshGeneration
         MusicController.fetchSnapshot { [weak self] snapshot in
-            guard let self else { return }
+            guard let self, generation == self.refreshGeneration else { return }
             guard let snapshot else { self.clear(); return }
-            guard requested >= self.lastUserAction else { return }
             self.apply(snapshot)
         }
     }
@@ -81,10 +103,14 @@ final class PlayerModel: ObservableObject {
     private func apply(_ s: MusicController.Snapshot) {
         let trackChanged = s.trackID != trackID
 
+        let holding = Date() < holdUntil
+
         withAnimation(trackChanged ? Self.change : Self.toggle) {
-            if isPlaying != s.isPlaying { isPlaying = s.isPlaying }
-            if shuffle != s.shuffle { shuffle = s.shuffle }
-            if repeatMode != s.repeatMode { repeatMode = s.repeatMode }
+            if !holding {
+                if isPlaying != s.isPlaying { isPlaying = s.isPlaying }
+                if shuffle != s.shuffle { shuffle = s.shuffle }
+                if repeatMode != s.repeatMode { repeatMode = s.repeatMode }
+            }
             if trackChanged || title != s.title {
                 hasTrack = s.hasTrack
                 title = s.title
@@ -95,7 +121,7 @@ final class PlayerModel: ObservableObject {
         duration = s.duration
         if !isScrubbing {
             // Compensa lo que tardó en volver la respuesta.
-            let lag = s.isPlaying ? Date().timeIntervalSince(s.date) : 0
+            let lag = isPlaying ? Date().timeIntervalSince(s.date) : 0
             rebase(s.position + lag)
         }
 
@@ -166,7 +192,7 @@ final class PlayerModel: ObservableObject {
         if ticks % 20 == 0 {
             MusicController.fetchPosition { [weak self] real, date in
                 guard let self, let real, self.isPlaying, !self.isScrubbing,
-                      date >= self.lastUserAction else { return }
+                      Date() >= self.holdUntil else { return }
                 self.rebase(real + Date().timeIntervalSince(date))
             }
         }
@@ -177,33 +203,34 @@ final class PlayerModel: ObservableObject {
     // MARK: - Acciones (la interfaz cambia al instante; Música confirma después)
 
     func playPause() {
-        lastUserAction = Date()
-        withAnimation(Self.toggle) { isPlaying.toggle() }
-        rebase(position)
-        updateTimer()
+        beginUserAction()
+        setPlaying(!isPlaying)
         MusicController.playPause()
-        confirmSoon()
     }
 
     func next() { MusicController.next() }
     func previous() { MusicController.previous() }
 
     func toggleShuffle() {
-        lastUserAction = Date()
+        beginUserAction()
         withAnimation(Self.toggle) { shuffle.toggle() }
         MusicController.setShuffle(shuffle)
-        confirmSoon()
     }
 
     func cycleRepeat() {
-        lastUserAction = Date()
+        beginUserAction()
         withAnimation(Self.toggle) { repeatMode = repeatMode.next }
         MusicController.setRepeat(repeatMode)
-        confirmSoon()
     }
 
-    private func confirmSoon() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.refresh() }
+    /// Congela un momento los valores recién cambiados y programa una única comprobación
+    /// posterior, por si Música no hubiera obedecido.
+    private func beginUserAction() {
+        holdUntil = Date().addingTimeInterval(1.0)
+        pendingVerify?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.refresh() }
+        pendingVerify = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
     }
 
     /// `fraction` en 0...1. Mientras se arrastra solo se previsualiza; al soltar se aplica.
@@ -212,7 +239,7 @@ final class PlayerModel: ObservableObject {
         let target = max(0, min(1, fraction)) * duration
         isScrubbing = !commit
         if commit {
-            lastUserAction = Date()
+            holdUntil = max(holdUntil, Date().addingTimeInterval(0.5))
             MusicController.seek(to: target)
             rebase(target)
         } else {

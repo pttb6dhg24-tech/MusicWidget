@@ -6,6 +6,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.3.1] - 2026-12-14
+
+### Corregido
+- Al pulsar reproducir o pausa el botón parpadeaba entre los dos estados. Música tarda unas décimas en reflejar la orden y el widget leía el estado antiguo justo después del clic. Ahora el estado de reproducción se toma del aviso de Música y las lecturas inmediatas a una acción no lo pisan.
+- Varias consultas solapadas podían aplicarse en desorden; solo cuenta la más reciente.
+- Los avisos en ráfaga de Música se agrupan en una sola consulta.
+
 ## [0.3.0] - 2026-12-14
 
 ### Añadido
@@ -40,7 +47,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.3.0...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.3.1
 [0.3.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.3.0
 [0.2.0]: https://github.com/pttb6dhg24-tech/MusicWidget/blob/main/CHANGELOG.md#020---2026-12-14
 [0.1.0]: https://github.com/pttb6dhg24-tech/MusicWidget/blob/main/CHANGELOG.md#010---2026-12-14
