@@ -6,6 +6,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-12-14
+
+### Añadido
+- Icono propio de la aplicación, visible en Finder, Launchpad y Spotlight.
+- Opción «Abrir al iniciar sesión» en el menú de la barra de menús.
+- `Support/make-icon.sh` para regenerar el icono a partir de su código.
+
 ## [0.3.1] - 2026-12-14
 
 ### Corregido
@@ -47,7 +54,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.3.1...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.0
 [0.3.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.3.1
 [0.3.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.3.0
 [0.2.0]: https://github.com/pttb6dhg24-tech/MusicWidget/blob/main/CHANGELOG.md#020---2026-12-14

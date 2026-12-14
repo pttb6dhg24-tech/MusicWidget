@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 /// Ventana sin bordes que aun así puede recibir clics y teclado.
@@ -29,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: WidgetWindow!
     private var statusItem: NSStatusItem!
     private var lockItem: NSMenuItem!
+    private var loginItem: NSMenuItem!
     private var snapWork: DispatchWorkItem?
     private let model = PlayerModel()
     private let defaults = UserDefaults.standard
@@ -144,8 +146,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(reset)
 
         menu.addItem(.separator())
+        loginItem = NSMenuItem(title: "Abrir al iniciar sesión", action: #selector(toggleLoginItem), keyEquivalent: "")
+        loginItem.target = self
+        menu.addItem(loginItem)
+
+        menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Salir de MusicWidget", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.delegate = self
         statusItem.menu = menu
+    }
+
+    // MARK: - Inicio de sesión
+
+    @objc private func toggleLoginItem() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled {
+                try service.unregister()
+            } else {
+                try service.register()
+            }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "No se pudo cambiar el inicio automático"
+            alert.informativeText = "Comprueba que MusicWidget está en la carpeta Aplicaciones. "
+                + "También puedes gestionarlo en Ajustes del Sistema → General → Ítems de inicio.\n\n"
+                + error.localizedDescription
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
     }
 
     @objc private func toggleLock() {
@@ -156,5 +185,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func resetPosition() {
         window.setFrameOrigin(defaultOrigin(for: window.frame.size))
         windowDidMove()
+    }
+}
+
+extension AppDelegate: NSMenuDelegate {
+    /// El usuario puede cambiarlo también desde Ajustes del Sistema: se relee al abrir el menú.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 }

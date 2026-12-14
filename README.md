@@ -1,8 +1,10 @@
+<img src="Support/icon-preview.png" width="96" alt="Icono de MusicWidget">
+
 # MusicWidget
 
 Reproductor compacto de Apple Music que vive en el escritorio de macOS, a la altura de los widgets del sistema. Muestra la canción actual con su carátula, deja moverse por la pista y controla la reproducción sin tener que traer Música al frente.
 
-Versión actual: **0.3.1** · macOS 13 o posterior · Apple Silicon
+Versión actual: **0.4.0** · macOS 13 o posterior · Apple Silicon
 
 ## Índice
 
@@ -66,7 +68,9 @@ Si se rechazó por error, se puede cambiar en **Ajustes del Sistema → Privacid
 
 ### Abrir al iniciar sesión
 
-**Ajustes del Sistema → General → Ítems de inicio** → botón **+** → elegir `MusicWidget` en Aplicaciones.
+Icono de la barra de menús → **Abrir al iniciar sesión**. La app tiene que estar en la carpeta Aplicaciones.
+
+Se puede desactivar desde el mismo menú o en **Ajustes del Sistema → General → Ítems de inicio**.
 
 ### Si te pasan la app ya compilada
 
@@ -87,6 +91,7 @@ defaults delete local.musicwidget
 | Mover el widget | Arrastrar desde cualquier zona que no sea un botón ni la barra |
 | Saltar dentro de la canción | Clic o arrastre sobre la barra de progreso |
 | Bloquear la posición | Icono de la barra de menús → **Bloquear posición** (⌘L) |
+| Arrancar con el Mac | Icono de la barra de menús → **Abrir al iniciar sesión** |
 | Volver a la esquina inferior derecha | Icono de la barra de menús → **Restablecer posición** |
 | Cerrar | Icono de la barra de menús → **Salir de MusicWidget** (⌘Q) |
 
@@ -126,10 +131,13 @@ MusicWidget/
 ├── Package.swift               Paquete de Swift Package Manager
 ├── build.sh                    Compila, empaqueta la .app y la instala
 ├── Support/
-│   └── Info.plist              Identidad de la app, LSUIElement, permiso de Automatización
+│   ├── Info.plist              Identidad de la app, LSUIElement, permiso de Automatización
+│   ├── AppIcon.icns            Icono de la aplicación
+│   ├── make-icon.swift         Dibujo del icono
+│   └── make-icon.sh            Genera AppIcon.icns a partir del dibujo
 └── Sources/MusicWidget/
     ├── main.swift              Punto de entrada
-    ├── AppDelegate.swift       Ventana, posición guardada, bloqueo, menú de la barra
+    ├── AppDelegate.swift       Ventana, posición, bloqueo, inicio de sesión, menú de la barra
     ├── WidgetGrid.swift        Alineación con widgets del sistema y bordes de pantalla
     ├── MusicController.swift   AppleScript: lectura de estado, carátula y órdenes
     ├── PlayerModel.swift       Estado observable, avisos de Música, temporizador
@@ -169,6 +177,7 @@ Los márgenes están en `WidgetGrid.swift` (`gap`, `nativePadding`, `threshold`)
 swift build              # compilación de depuración
 ./build.sh               # release + build/MusicWidget.app
 ./build.sh install       # lo anterior + copia a /Applications y lo abre
+./Support/make-icon.sh   # regenera el icono si se cambia su dibujo
 ```
 
 El binario sale para la arquitectura del Mac que compila. Para un binario universal (Apple Silicon + Intel) hace falta Xcode completo:
@@ -181,8 +190,6 @@ Para repartir la app sin avisos de seguridad haría falta firmarla con un certif
 
 Pendiente:
 
-- Icono propio de la aplicación.
-- Opción de abrir al iniciar sesión desde el propio menú.
 - Tamaño pequeño (170 × 170) además del mediano.
 - Firma Developer ID y notarización.
 
