@@ -6,6 +6,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.5.2] - 2026-12-14
+
+### Añadido
+- Miniatura real de lo que suena en otras apps (la del vídeo de YouTube, por ejemplo) en el lugar de la carátula. Si la app no publica ninguna, sigue mostrándose su icono.
+
+### Corregido
+- El botón de reproducir/pausa aún podía parpadear con Música cuando el segundo aviso tardaba más de lo previsto: durante un segundo tras la pulsación se descarta cualquier aviso que la contradiga.
+- Con otras apps, si la orden no surtía efecto el botón se quedaba en el estado equivocado; ahora se corrige solo a los pocos segundos.
+
 ## [0.5.1] - 2026-12-14
 
 ### Añadido
@@ -102,7 +111,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.5.1...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.5.2
 [0.5.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.5.1
 [0.5.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.5.0
 [0.4.3]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.3

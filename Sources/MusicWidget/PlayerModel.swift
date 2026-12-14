@@ -60,6 +60,9 @@ final class PlayerModel: ObservableObject {
     private var pendingRefresh: DispatchWorkItem?
     private var pendingVerify: DispatchWorkItem?
     private var announcedPlaying: Bool?
+    /// Hasta esta fecha manda lo que el usuario acaba de pulsar: un aviso que diga lo
+    /// contrario se considera atrasado y se descarta. La comprobación posterior decide.
+    private var userIntentUntil = Date.distantPast
     private let system = SystemNowPlaying()
     private var external: SystemNowPlaying.Info?
     private var musicPlaying = false
@@ -144,6 +147,7 @@ final class PlayerModel: ObservableObject {
         }
         trackID = id
         duration = info.duration
+        if changed { loadExternalArtwork(for: id, retries: 4) }
 
         // Solo se recoloca el progreso si de verdad ha habido un salto; si no, tiembla.
         let real = info.currentElapsed
@@ -152,6 +156,24 @@ final class PlayerModel: ObservableObject {
             rebase(real)
         }
         updateTimer()
+    }
+
+    /// La miniatura suele publicarse un poco después que el título: se reintenta unas veces.
+    private func loadExternalArtwork(for id: String, retries: Int) {
+        guard id == trackID else { return }
+        SystemNowPlaying.fetchArtwork { [weak self] image in
+            guard let self, id == self.trackID else { return }
+            if let image {
+                withAnimation(Self.change) {
+                    self.artwork = image
+                    self.artworkID += 1
+                }
+            } else if retries > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                    self?.loadExternalArtwork(for: id, retries: retries - 1)
+                }
+            }
+        }
     }
 
     // MARK: - Sincronización
@@ -173,7 +195,8 @@ final class PlayerModel: ObservableObject {
             guard let self else { return }
             if let playing = self.announcedPlaying {
                 self.announcedPlaying = nil
-                self.musicReported(playing: playing)
+                let contradictsUser = Date() < self.userIntentUntil && !self.isExternal && playing != self.isPlaying
+                if !contradictsUser { self.musicReported(playing: playing) }
                 if !self.isExternal {
                     self.holdUntil = max(self.holdUntil, Date().addingTimeInterval(0.3))
                 }
@@ -329,8 +352,9 @@ final class PlayerModel: ObservableObject {
         // Órdenes explícitas en vez de alternar: el resultado no depende de lo que
         // el reproductor crea que está haciendo en ese instante.
         if isExternal {
-            holdUntil = Date().addingTimeInterval(2.0)
+            holdUntil = Date().addingTimeInterval(2.5)
             setPlaying(shouldPlay)
+            verifyExternalSoon()
             SystemNowPlaying.send(shouldPlay ? .play : .pause)
         } else {
             beginUserAction()
@@ -364,10 +388,20 @@ final class PlayerModel: ObservableObject {
         MusicController.setRepeat(repeatMode)
     }
 
+    /// Con otras apps solo llegan datos cuando algo cambia. Si la orden no surtió efecto no
+    /// llegaría nada, así que pasado el margen se vuelve a aplicar lo último que se sabe.
+    private func verifyExternalSoon() {
+        pendingVerify?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.reevaluateSource() }
+        pendingVerify = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.7, execute: work)
+    }
+
     /// Congela un momento los valores recién cambiados y programa una única comprobación
     /// posterior, por si Música no hubiera obedecido.
     private func beginUserAction() {
         holdUntil = Date().addingTimeInterval(1.0)
+        userIntentUntil = holdUntil
         pendingVerify?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.refresh() }
         pendingVerify = work

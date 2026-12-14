@@ -14,14 +14,18 @@ fi
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/MusicWidget"
 
+BIN_DIR="$(dirname "$BIN")"
+
 APP="build/MusicWidget.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN" "$APP/Contents/MacOS/MusicWidget"
+cp "$BIN_DIR/libNowPlayingAdapter.dylib" "$APP/Contents/Frameworks/"
 cp Support/Info.plist "$APP/Contents/Info.plist"
 cp Support/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 # Firma local: suficiente para usarlo en este Mac y para el permiso de Automatización.
+codesign --force --sign - "$APP/Contents/Frameworks/libNowPlayingAdapter.dylib"
 codesign --force --sign - "$APP"
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Support/Info.plist)"

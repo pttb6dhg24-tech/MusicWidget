@@ -4,7 +4,7 @@
 
 Reproductor compacto que vive en el escritorio de macOS, a la altura de los widgets del sistema. Está pensado para Apple Music, con carátula y todos sus controles, y además muestra y controla lo que suene en cualquier otra aplicación: un vídeo en el navegador, Spotify, un pódcast.
 
-Versión actual: **0.5.1** · macOS 13 o posterior · Apple Silicon
+Versión actual: **0.5.2** · macOS 13 o posterior · Apple Silicon
 
 ## Índice
 
@@ -122,11 +122,13 @@ Música publica cada cambio dos veces, con centésimas de diferencia: primero co
 
 macOS sabe en todo momento qué app es «lo que suena» (lo que muestra el Centro de control), pero no ofrece una API pública para consultarlo, y desde macOS 15.4 el framework privado que lo gestiona, MediaRemote, solo responde a procesos firmados por Apple. El widget lo resuelve con un proceso auxiliar de `osascript`, que sí lo está: vive mientras vive el widget, consulta cada segundo si suena algo y cada tres si no, y solo informa cuando el contenido cambia. Las órdenes (reproducir, pausar, anterior, siguiente, saltar) salen por la misma vía.
 
+La miniatura del contenido va por otro camino, porque el sistema solo la entrega mediante una función con retrollamada que `osascript` no sabe usar. Para eso existe `NowPlayingAdapter`, una biblioteca mínima que se carga dentro de `/usr/bin/perl` (también firmado por Apple), pide la imagen, la vuelca y termina. Solo se ejecuta cuando cambia el contenido.
+
 Qué fuente se muestra: la otra app cuando el sistema la da como «lo que suena», salvo que esté en pausa y Música esté sonando. Con Música se usa siempre el canal propio, que es más completo.
 
 Limitaciones de esta vía:
 
-- No entrega la miniatura del contenido; se muestra el icono de la app.
+- La miniatura es la que publique la app, a veces pequeña (YouTube entrega 150 px). Si no publica ninguna, se muestra su icono.
 - Aleatorio y repetir no existen fuera de Música.
 - Anterior y siguiente dependen de que la app los atienda; en una web con un solo vídeo no hacen nada.
 - Es una vía no oficial. Si una versión futura de macOS la cierra, el widget seguirá funcionando solo con Música.
@@ -156,6 +158,8 @@ MusicWidget/
 │   ├── AppIcon.icns            Icono de la aplicación
 │   ├── make-icon.swift         Dibujo del icono
 │   └── make-icon.sh            Genera AppIcon.icns a partir del dibujo
+├── Sources/NowPlayingAdapter/
+│   └── Adapter.swift           Biblioteca que obtiene la miniatura de otras apps
 └── Sources/MusicWidget/
     ├── main.swift              Punto de entrada
     ├── AppDelegate.swift       Ventana, posición, bloqueo, inicio de sesión, menú de la barra

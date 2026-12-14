@@ -180,6 +180,44 @@ final class SystemNowPlaying {
         try? p.run()
     }
 
+    // MARK: - Miniatura
+
+    private static let perl = URL(fileURLWithPath: "/usr/bin/perl")
+    private static let perlLoader = """
+        use DynaLoader;
+        my $lib = DynaLoader::dl_load_file($ARGV[0], 0) or exit 5;
+        my $sym = DynaLoader::dl_find_symbol($lib, "mw_artwork") or exit 6;
+        DynaLoader::dl_install_xsub("main::mw_artwork", $sym);
+        &main::mw_artwork();
+        """
+
+    /// Pide la miniatura de lo que suena (la del vídeo, la del disco…). Devuelve `nil` si la
+    /// app no ha publicado ninguna o si esta vía no está disponible. Ver `NowPlayingAdapter`.
+    static func fetchArtwork(_ completion: @escaping (NSImage?) -> Void) {
+        guard let adapter = Bundle.main.privateFrameworksURL?
+                .appendingPathComponent("libNowPlayingAdapter.dylib"),
+              FileManager.default.fileExists(atPath: adapter.path),
+              FileManager.default.isExecutableFile(atPath: perl.path)
+        else { completion(nil); return }
+
+        let p = Process()
+        p.executableURL = perl
+        p.arguments = ["-e", perlLoader, adapter.path]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        DispatchQueue.global(qos: .userInitiated).async {
+            var image: NSImage?
+            do {
+                try p.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                if p.terminationStatus == 0, !data.isEmpty { image = NSImage(data: data) }
+            } catch {}
+            DispatchQueue.main.async { completion(image) }
+        }
+    }
+
     // MARK: - Datos de la app de origen
 
     static func appName(for bundleID: String) -> String {
