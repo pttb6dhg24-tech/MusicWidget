@@ -62,7 +62,7 @@ struct PlayerView: View {
     }
 
     private var subtitle: String {
-        guard model.hasTrack else { return "Apple Music" }
+        guard model.hasTrack else { return "MusicWidget" }
         return [model.artist, model.album].filter { !$0.isEmpty }.joined(separator: " — ")
     }
 
