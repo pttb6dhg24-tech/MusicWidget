@@ -12,7 +12,30 @@ final class WidgetWindow: NSWindow {
 
 /// Deja pasar el primer clic aunque la app no esté activa (si no, haría falta doble clic).
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    /// Avisa cuando el ratón entra o sale, también con la app en segundo plano.
+    var onHover: ((Bool) -> Void)?
+    private var hoverArea: NSTrackingArea?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        onHover?(true)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        onHover?(false)
+    }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -82,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         blur.layer?.masksToBounds = true
 
         let host = FirstMouseHostingView(rootView: PlayerView(model: model))
+        host.onHover = { [weak self] inside in self?.model.isHovering = inside }
         host.frame = blur.bounds
         host.autoresizingMask = [.width, .height]
         blur.addSubview(host)

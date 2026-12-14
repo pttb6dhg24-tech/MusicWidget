@@ -156,6 +156,7 @@ final class SystemNowPlaying {
         runOnce("""
             ObjC.bindFunction("MRMediaRemoteSendCommand", ["bool", ["int", "id"]]);
             $.MRMediaRemoteSendCommand(\(command.rawValue), $());
+            delay(1);
             """)
     }
 
@@ -164,9 +165,12 @@ final class SystemNowPlaying {
         runOnce("""
             ObjC.bindFunction("MRMediaRemoteSetElapsedTime", ["void", ["double"]]);
             $.MRMediaRemoteSetElapsedTime(\(value));
+            delay(1);
             """)
     }
 
+    /// La orden viaja de forma asíncrona: si el proceso termina nada más pedirla, se pierde
+    /// por el camino. Por eso cada guion espera un segundo antes de salir.
     private static func runOnce(_ body: String) {
         let p = Process()
         p.executableURL = osascript

@@ -28,12 +28,12 @@ struct PlayerView: View {
         HStack(spacing: 12) {
             artwork
             VStack(alignment: .leading, spacing: 2) {
-                FadingText(text: model.hasTrack ? model.title : "Sin reproducción")
+                MarqueeText(text: model.hasTrack ? model.title : "Sin reproducción", isHovering: model.isHovering)
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
                     .id(model.title)
                     .transition(.opacity)
-                FadingText(text: subtitle)
+                MarqueeText(text: subtitle, isHovering: model.isHovering)
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.6))
                     .id(subtitle)
@@ -232,22 +232,61 @@ private struct PressStyle: ButtonStyle {
     }
 }
 
-/// Una línea que, si no cabe, se desvanece por la derecha en vez de cortarse con "…".
-private struct FadingText: View {
+/// Una línea de texto. Si no cabe, termina en puntos suspensivos; y mientras el ratón está
+/// sobre el widget, se desliza de lado a lado para poder leerla entera. Fuera de ese momento
+/// no hay ninguna animación en marcha.
+private struct MarqueeText: View {
     let text: String
+    let isHovering: Bool
+
+    // Estado en un objeto observable y no en @State: con las Command Line Tools, sin Xcode,
+    // @State no compila en los SDK recientes.
+    private final class Measures: ObservableObject {
+        @Published var textWidth: CGFloat = 0
+        @Published var boxWidth: CGFloat = 0
+        @Published var scrolled = false
+    }
+
+    @StateObject private var m = Measures()
+
+    private var overflow: CGFloat { max(0, m.textWidth - m.boxWidth) }
+    private var active: Bool { isHovering && overflow > 1 }
 
     var body: some View {
+        // El texto truncado es el que ocupa sitio en el diseño; el completo va superpuesto,
+        // así su anchura real nunca empuja al resto del encabezado.
         Text(text)
             .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
+            .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .opacity(active ? 0 : 1)
+            .background(widthReader { m.boxWidth = $0 })
+            .overlay(alignment: .leading) {
+                Text(text)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .background(widthReader { m.textWidth = $0 })
+                    .offset(x: m.scrolled ? -overflow : 0)
+                    .opacity(active ? 1 : 0)
+            }
             .clipped()
-            .mask(
-                HStack(spacing: 0) {
-                    Rectangle()
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 22)
+            .onChange(of: active) { on in
+                if on {
+                    let seconds = max(1.2, Double(overflow) / 32) // unos 32 puntos por segundo
+                    withAnimation(.linear(duration: seconds).delay(0.4).repeatForever(autoreverses: true)) {
+                        m.scrolled = true
+                    }
+                } else {
+                    withAnimation(.easeOut(duration: 0.25)) { m.scrolled = false }
                 }
-            )
+            }
+    }
+
+    private func widthReader(_ store: @escaping (CGFloat) -> Void) -> some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { store(proxy.size.width) }
+                .onChange(of: proxy.size.width) { store($0) }
+        }
     }
 }

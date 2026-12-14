@@ -35,6 +35,8 @@ final class PlayerModel: ObservableObject {
 
     /// Aspecto atenuado, como los widgets del sistema cuando hay otra app en primer plano.
     @Published var isDimmed = false
+    /// El ratón está encima del widget: los textos largos se deslizan para leerse enteros.
+    @Published var isHovering = false
     /// Verdadero mientras se arrastra el widget; los botones se ignoran hasta soltarlo.
     var isWindowDragging = false
 

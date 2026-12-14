@@ -4,7 +4,7 @@
 
 Reproductor compacto que vive en el escritorio de macOS, a la altura de los widgets del sistema. Está pensado para Apple Music, con carátula y todos sus controles, y además muestra y controla lo que suene en cualquier otra aplicación: un vídeo en el navegador, Spotify, un pódcast.
 
-Versión actual: **0.5.0** · macOS 13 o posterior · Apple Silicon
+Versión actual: **0.5.1** · macOS 13 o posterior · Apple Silicon
 
 ## Índice
 
@@ -21,7 +21,7 @@ Versión actual: **0.5.0** · macOS 13 o posterior · Apple Silicon
 
 ## Qué hace
 
-- Carátula, título y «Artista — Álbum» de lo que suena. Si el texto no cabe, se desvanece por la derecha.
+- Carátula, título y «Artista — Álbum» de lo que suena. Si el texto no cabe, termina en puntos suspensivos y se desliza al pasar el ratón por encima.
 - Barra de progreso con tiempo transcurrido y restante. Se puede hacer clic o arrastrar para saltar a otro punto.
 - Controles de aleatorio, anterior, reproducir/pausa, siguiente y repetir (desactivado → todo → una).
 - Se queda pegado al escritorio: nunca tapa otras ventanas, aparece en todos los espacios y no se mueve con Mission Control.

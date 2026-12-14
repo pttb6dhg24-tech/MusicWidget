@@ -6,6 +6,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.5.1] - 2026-12-14
+
+### Añadido
+- Los títulos que no caben terminan en puntos suspensivos y, mientras el ratón está sobre el widget, se deslizan de lado a lado para leerse enteros.
+
+### Corregido
+- Un título largo desbordaba el encabezado y expulsaba la carátula y el icono de la app.
+- Las órdenes a otras apps (pausa, siguiente, salto) no llegaban: el proceso que las enviaba terminaba antes de que salieran.
+
 ## [0.5.0] - 2026-12-14
 
 ### Añadido
@@ -93,7 +102,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.5.0...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.5.1
 [0.5.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.5.0
 [0.4.3]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.3
 [0.4.2]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.2
