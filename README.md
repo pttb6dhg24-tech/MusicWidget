@@ -17,7 +17,9 @@
   <img src="https://img.shields.io/badge/licencia-MIT-2ea44f" alt="Licencia MIT">
 </p>
 
----
+<p align="center">
+  <img src="docs/captura.png" width="408" alt="MusicWidget en el escritorio, con una canción sonando">
+</p>
 
 Reproductor compacto que vive en el escritorio de macOS, a la altura de los widgets del sistema. Está pensado para Apple Music, con carátula y todos sus controles, y además muestra y controla lo que suene en cualquier otra aplicación: un vídeo en el navegador, Spotify, un pódcast.
 
