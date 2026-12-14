@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         buildStatusItem()
         applyLock()
         observeDesktopFocus()
+        observeSpaces()
     }
 
     // MARK: - Ventana
@@ -86,7 +87,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = blur
 
         window.setFrameOrigin(restoredOrigin(for: size))
-        window.orderFront(nil)
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowDidMove),
@@ -137,6 +137,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isMovable = !isLocked
         window.isMovableByWindowBackground = !isLocked
         lockItem.state = isLocked ? .on : .off
+    }
+
+    // MARK: - Pantalla completa
+
+    /// Un widget de escritorio no pinta nada sobre una app a pantalla completa: al entrar en
+    /// uno de esos espacios se retira la ventana y al volver a un escritorio se repone.
+    private func observeSpaces() {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(updateVisibility),
+            name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(updateVisibility),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        updateVisibility()
+    }
+
+    @objc private func updateVisibility() {
+        if Spaces.isFullScreenActive(on: window.screen ?? NSScreen.main) {
+            window.orderOut(nil)
+        } else if !window.isVisible {
+            window.orderFront(nil)
+        }
     }
 
     // MARK: - Atenuado

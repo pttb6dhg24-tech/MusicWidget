@@ -4,7 +4,7 @@
 
 Reproductor compacto de Apple Music que vive en el escritorio de macOS, a la altura de los widgets del sistema. Muestra la canción actual con su carátula, deja moverse por la pista y controla la reproducción sin tener que traer Música al frente.
 
-Versión actual: **0.4.2** · macOS 13 o posterior · Apple Silicon
+Versión actual: **0.4.3** · macOS 13 o posterior · Apple Silicon
 
 ## Índice
 
@@ -106,6 +106,8 @@ Es un `NSPanel` sin bordes y no activable (los clics le llegan sin que la app pa
 
 El comportamiento `[.canJoinAllSpaces, .stationary, .ignoresCycle]` la mantiene en todos los espacios, quieta durante Mission Control y fuera del ciclo de ⌘`.
 
+En los espacios a pantalla completa el widget se oculta. macOS no ofrece una forma pública de saber qué tipo de espacio está activo, así que se pregunta al servidor de ventanas (`CGSCopyManagedDisplaySpaces`); si esa función desapareciera en una versión futura, el widget simplemente no se ocultaría.
+
 El fondo es un `NSVisualEffectView` con material `.hudWindow` y esquinas de radio 22. Encima va la interfaz en SwiftUI.
 
 ### La conversación con Música
@@ -146,6 +148,7 @@ MusicWidget/
     ├── main.swift              Punto de entrada
     ├── AppDelegate.swift       Ventana, posición, bloqueo, inicio de sesión, menú de la barra
     ├── WidgetGrid.swift        Alineación con widgets del sistema y bordes de pantalla
+    ├── Spaces.swift            Detección de espacios a pantalla completa
     ├── MusicController.swift   AppleScript: lectura de estado, carátula y órdenes
     ├── PlayerModel.swift       Estado observable, avisos de Música, temporizador
     ├── PlayerView.swift        Interfaz en SwiftUI

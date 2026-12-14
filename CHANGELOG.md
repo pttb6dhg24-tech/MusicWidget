@@ -6,6 +6,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.4.3] - 2026-12-14
+
+### Corregido
+- El widget aparecía encima de las aplicaciones a pantalla completa. Ahora se retira al entrar en un espacio de pantalla completa y vuelve al regresar a un escritorio.
+
 ## [0.4.2] - 2026-12-14
 
 ### Cambiado
@@ -72,7 +77,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.4.2...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.3
 [0.4.2]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.2
 [0.4.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.1
 [0.4.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.4.0
