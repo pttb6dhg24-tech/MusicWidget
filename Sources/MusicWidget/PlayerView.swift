@@ -43,7 +43,7 @@ struct PlayerView: View {
         }
     }
 
-    /// Arriba a la derecha: la onda con Música, o el icono de la app que está sonando.
+    /// Arriba a la derecha: las barras animadas con Música, o el icono de la app que está sonando.
     @ViewBuilder private var sourceBadge: some View {
         if model.isExternal, let icon = model.sourceIcon {
             Image(nsImage: icon)
@@ -54,9 +54,9 @@ struct PlayerView: View {
                 .help(model.sourceName)
                 .transition(.opacity)
         } else {
-            Image(systemName: "waveform")
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(.white.opacity(model.isPlaying ? 0.75 : 0.4))
+            EqualizerBars(isPlaying: model.isPlaying)
+                .frame(width: 22, height: 18)
+                .opacity(model.isPlaying ? 0.8 : 0.4)
                 .transition(.opacity)
         }
     }

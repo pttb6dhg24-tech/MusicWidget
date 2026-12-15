@@ -6,6 +6,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-15
+
+### Añadido
+- El icono de la esquina pasa a ser un ecualizador de barras que se mueve mientras suena la música y se posa al pausar. Lo anima Core Animation, sin trabajo por fotograma en la app, y se detiene si el widget queda tapado o si está activado «Reducir movimiento».
+
 ## [0.6.1] - 2026-12-14
 
 ### Cambiado
@@ -126,7 +131,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.6.1...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.7.0
 [0.6.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.6.1
 [0.6.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.6.0
 [0.5.2]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.5.2

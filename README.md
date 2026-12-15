@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.6.1-e8365d" alt="Versión 0.6.1">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.7.0-e8365d" alt="Versión 0.7.0">
   <img src="https://img.shields.io/badge/macOS-13%2B-1d1d1f" alt="macOS 13 o posterior">
   <img src="https://img.shields.io/badge/Apple%20Silicon-arm64-1d1d1f" alt="Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-5.9-f05138" alt="Swift 5.9">
@@ -163,6 +163,10 @@ Música no avisa de por dónde va la canción, así que el widget toma la posici
 
 La barra no se redibuja en cada fotograma: entre un tic y el siguiente la desliza Core Animation.
 
+### Las barras animadas
+
+Son seis capas con una animación de escala cada una, de duraciones distintas para que el dibujo no se repita a la vista. Las ejecuta el servidor de ventanas, así que la app no hace nada por fotograma. Se quitan al pausar, si el widget queda completamente tapado o si el sistema tiene activado «Reducir movimiento».
+
 ### El atenuado
 
 Con el estilo de widgets en automático, macOS apaga el color de los widgets cuando hay una ventana activa. El widget hace lo mismo: mira qué aplicación está en primer plano y, si no es Finder ni él mismo, baja la saturación y la opacidad del contenido. Si en Ajustes del Sistema se ha elegido monocromo o color fijo, se respeta.
@@ -192,7 +196,8 @@ MusicWidget/
     ├── MusicController.swift   AppleScript: lectura de estado, carátula y órdenes
     ├── PlayerModel.swift       Estado observable, avisos de Música, temporizador
     ├── PlayerView.swift        Interfaz en SwiftUI
-    └── ProgressBar.swift       Barra de progreso (AppKit + Core Animation)
+    ├── ProgressBar.swift       Barra de progreso (AppKit + Core Animation)
+    └── Equalizer.swift         Barras animadas de «está sonando»
 ```
 
 Sin dependencias externas.
