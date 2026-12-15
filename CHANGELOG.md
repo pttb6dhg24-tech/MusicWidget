@@ -6,6 +6,24 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.8.0] - 2026-12-15
+
+### Añadido
+- Las barras de «está sonando» toman el color de la carátula, se quedan como puntos en pausa y se animan a 30 fotogramas por segundo.
+- Carátula para las canciones de Música que no la llevan dentro (algunas de emisoras o de streaming): se descarga de la dirección que anuncia la propia Música en el servidor de imágenes de Apple.
+- Registro de diagnóstico opcional, apagado por defecto (`defaults write local.musicwidget debugLog -bool true`).
+
+### Corregido
+- Si se veía otra app en pausa (un vídeo) y Música empezaba a sonar desde fuera del widget (otra app, el teclado), el widget pasaba a Música pero se quedaba con el botón de reproducir y la barra parada hasta pausar y reanudar desde él.
+- Al mover la posición desde la ventana de Música, o al pulsar «anterior» con la canción avanzada, el widget seguía con la posición vieja hasta diez segundos. Música no avisa de esos cambios; ahora se recogen del sistema en menos de un segundo.
+- Tras cualquier cambio hecho desde fuera se hace una lectura de confirmación, así que un aviso perdido o atrasado ya no deja el widget desfasado.
+- La carátula se comprueba contra la canción actual: con cambios rápidos de canción ya no puede quedarse la de otra. Más reintentos y más espaciados.
+- Una consulta fallida con Música abierta ya no borra la canción que se está mostrando, y el instante sin canción al cambiar de pista ya no se confunde con «Sin reproducción».
+- Al detenerse Música por completo se quita también la carátula.
+- La barra de progreso podía quedarse «agarrada» si el contenido dejaba de admitir saltos mientras se arrastraba.
+- Al pasar el ratón por encima, el widget vuelve a mirar Música (como mucho una vez cada 2 s).
+- Fuga de un observador en las barras animadas.
+
 ## [0.7.0] - 2026-12-15
 
 ### Añadido
@@ -131,7 +149,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.7.0...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.8.0
 [0.7.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.7.0
 [0.6.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.6.1
 [0.6.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.6.0

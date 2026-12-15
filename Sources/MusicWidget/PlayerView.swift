@@ -54,9 +54,9 @@ struct PlayerView: View {
                 .help(model.sourceName)
                 .transition(.opacity)
         } else {
-            EqualizerBars(isPlaying: model.isPlaying)
+            EqualizerBars(isPlaying: model.isPlaying, color: ArtworkTint.color(for: model.artwork))
                 .frame(width: 22, height: 18)
-                .opacity(model.isPlaying ? 0.8 : 0.4)
+                .help(model.isPlaying ? "Sonando" : "En pausa")
                 .transition(.opacity)
         }
     }

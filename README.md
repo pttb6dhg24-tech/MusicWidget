@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.7.0-e8365d" alt="Versión 0.7.0">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.8.0-e8365d" alt="Versión 0.8.0">
   <img src="https://img.shields.io/badge/macOS-13%2B-1d1d1f" alt="macOS 13 o posterior">
   <img src="https://img.shields.io/badge/Apple%20Silicon-arm64-1d1d1f" alt="Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-5.9-f05138" alt="Swift 5.9">
@@ -39,7 +39,8 @@ Reproductor compacto que vive en el escritorio de macOS, a la altura de los widg
 ## Qué hace
 
 - Carátula, título y «Artista — Álbum» de lo que suena. Si el texto no cabe, termina en puntos suspensivos y se desliza al pasar el ratón por encima.
-- Barra de progreso con tiempo transcurrido y restante. Se puede hacer clic o arrastrar para saltar a otro punto.
+- Barra de progreso con tiempo transcurrido y restante. Se puede hacer clic o arrastrar para saltar a otro punto, y sigue al momento los saltos que se hagan desde la propia Música.
+- Unas barras del color de la carátula se mueven mientras suena la música y se quedan como puntos en pausa.
 - Controles de aleatorio, anterior, reproducir/pausa, siguiente y repetir (desactivado → todo → una).
 - Se queda pegado al escritorio: nunca tapa otras ventanas, aparece en todos los espacios y no se mueve con Mission Control.
 - Mide lo mismo que un widget mediano de macOS (364 × 170) y, al soltarlo cerca de otro widget o del borde de la pantalla, se alinea con él.
@@ -47,6 +48,7 @@ Reproductor compacto que vive en el escritorio de macOS, a la altura de los widg
 - Se atenúa cuando trabajas en otra aplicación y recupera el color al volver al escritorio, como los widgets del sistema.
 - Recuerda dónde lo dejaste. La posición se puede bloquear desde la barra de menús.
 - No tiene icono en el Dock, solo una nota musical en la barra de menús.
+- Funciona igual si Música se controla desde otro sitio (el teclado, los auriculares, el Centro de control u otra app).
 - En reposo no consume CPU: no pregunta nada a Música hasta que Música avisa de un cambio.
 
 ## Requisitos
@@ -140,11 +142,20 @@ Hay dos canales:
 1. **Avisos.** Música publica la notificación distribuida `com.apple.Music.playerInfo` cada vez que cambia la canción o el estado de reproducción. El widget se limita a escucharla; mientras no llega, no hace nada.
 2. **Consultas y órdenes.** Cuando llega un aviso, un único AppleScript lee de golpe estado, posición, aleatorio, repetición y datos de la pista. Otros scripts de una línea piden la carátula o envían las órdenes de los botones. Todo esto corre en una cola en segundo plano para no frenar la interfaz.
 
-Música publica cada cambio dos veces, con centésimas de diferencia: primero con el estado anterior y después con el nuevo. El widget espera 0,15 s y se queda con el último aviso.
+Música publica cada cambio de reproducir o pausa dos veces: primero con el estado anterior y después con el nuevo, entre 2 y 230 ms más tarde. El widget espera 0,15 s y se queda con el último aviso; justo después de un cambio, Música tarda además una o dos décimas en contestar bien a las consultas. Por eso:
+
+- Tras una pulsación en el widget, durante un segundo manda lo pulsado y se descarta cualquier aviso que lo contradiga.
+- Tras cualquier aviso, venga de donde venga, se hace una lectura de confirmación en cuanto pasa ese margen. Si algo quedó mal (un aviso perdido o atrasado), se corrige ahí, sin que haya que tocar nada.
+- Si una consulta falla con Música abierta (estaba ocupada), se repite; no se borra lo que se ve.
+- La carátula se lee junto con el identificador de la canción, y solo se acepta si es de la que se muestra.
+
+Música no avisa de todo: ni al mover la posición desde su ventana ni cuando «anterior» vuelve a empezar la misma canción. Esos cambios los recoge el proceso auxiliar descrito en el apartado siguiente, que también vigila a Música.
 
 ### Otras aplicaciones
 
-macOS sabe en todo momento qué app es «lo que suena» (lo que muestra el Centro de control), pero no ofrece una API pública para consultarlo, y desde macOS 15.4 el framework privado que lo gestiona, MediaRemote, solo responde a procesos firmados por Apple. El widget lo resuelve con un proceso auxiliar de `osascript`, que sí lo está: vive mientras vive el widget, consulta cada segundo si suena algo y cada tres si no, y solo informa cuando el contenido cambia. Las órdenes (reproducir, pausar, anterior, siguiente, saltar) salen por la misma vía.
+macOS sabe en todo momento qué app es «lo que suena» (lo que muestra el Centro de control), pero no ofrece una API pública para consultarlo, y desde macOS 15.4 el framework privado que lo gestiona, MediaRemote, solo responde a procesos firmados por Apple. El widget lo resuelve con un proceso auxiliar de `osascript`, que sí lo está: vive mientras vive el widget, consulta cada medio segundo si suena algo y cada tres si no, y solo informa cuando el contenido cambia: una canción que avanza con normalidad no genera ningún dato. También informa de Música, porque el sistema registra cada salto de posición con la hora a la que se hizo; así el widget lo refleja en menos de un segundo. Las órdenes (reproducir, pausar, anterior, siguiente, saltar) salen por la misma vía.
+
+Hay canciones de Música (algunas de emisoras o de streaming) que no llevan la carátula dentro: Música solo anuncia su dirección en `mzstatic.com`, el servidor de imágenes de Apple, y la descarga de ahí. El widget hace lo mismo para esas canciones, solo si la dirección es de ese dominio y solo si el sistema confirma que suena esa misma canción. Es la única conexión a internet del widget, y no envía nada aparte de pedir la imagen.
 
 La miniatura del contenido va por otro camino, porque el sistema solo la entrega mediante una función con retrollamada que `osascript` no sabe usar. Para eso existe `NowPlayingAdapter`, una biblioteca mínima que se carga dentro de `/usr/bin/perl` (también firmado por Apple), pide la imagen, la vuelca y termina. Solo se ejecuta cuando cambia el contenido.
 
@@ -159,13 +170,15 @@ Limitaciones de esta vía:
 
 ### El progreso
 
-Música no avisa de por dónde va la canción, así que el widget toma la posición una vez y la proyecta con el reloj del sistema. Un temporizador de medio segundo actualiza los tiempos y existe solo mientras suena algo; en pausa se destruye. Cada diez segundos se vuelve a leer la posición real, por si se movió desde la propia Música.
+Música no avisa de por dónde va la canción, así que el widget toma la posición una vez y la proyecta con el reloj del sistema. Un temporizador de medio segundo actualiza los tiempos y existe solo mientras suena algo; en pausa se destruye. Los saltos los detecta el proceso auxiliar (ver «Otras aplicaciones»), y cada diez segundos se vuelve a leer todo como red de seguridad. Si la diferencia es de menos de tres cuartos de segundo no se toca, para que la barra no dé saltitos.
 
 La barra no se redibuja en cada fotograma: entre un tic y el siguiente la desliza Core Animation.
 
 ### Las barras animadas
 
-Son seis capas con una animación de escala cada una, de duraciones distintas para que el dibujo no se repita a la vista. Las ejecuta el servidor de ventanas, así que la app no hace nada por fotograma. Se quitan al pausar, si el widget queda completamente tapado o si el sistema tiene activado «Reducir movimiento».
+Son seis capas, cada una con su recorrido de alturas y una duración distinta, para que nunca se sincronicen y el movimiento no parezca un bucle. Las ejecuta el servidor de ventanas, así que la app no hace nada por fotograma, y piden 30 fotogramas por segundo para que la pantalla no tenga que ir a 120 Hz por ellas. En pausa se quedan como puntos; si el widget queda completamente tapado o el sistema tiene activado «Reducir movimiento», se quedan quietas.
+
+Su color sale de la carátula: el tono dominante, con brillo suficiente para leerse sobre el fondo oscuro. Con carátulas grises o sin carátula, blancas.
 
 ### El atenuado
 
@@ -197,7 +210,8 @@ MusicWidget/
     ├── PlayerModel.swift       Estado observable, avisos de Música, temporizador
     ├── PlayerView.swift        Interfaz en SwiftUI
     ├── ProgressBar.swift       Barra de progreso (AppKit + Core Animation)
-    └── Equalizer.swift         Barras animadas de «está sonando»
+    ├── Equalizer.swift         Barras animadas de «está sonando» y su color
+    └── DebugLog.swift          Registro de diagnóstico (apagado por defecto)
 ```
 
 Sin dependencias externas.
@@ -221,7 +235,16 @@ Solo se reconoce lo que el propio macOS muestra en el Centro de control como «A
 Lo que suena no viene de Música y esa app no ofrece esas funciones. Vuelven en cuanto suene Música.
 
 **Sale una nota musical en vez de la carátula.**
-Con canciones en streaming que no están en la biblioteca, Música a veces no entrega la imagen. Añadir la canción a la biblioteca lo resuelve.
+Con algunas canciones en streaming, Música no entrega la imagen ni anuncia su dirección. Suele aparecer al cabo de unos segundos; si no, añadir la canción a la biblioteca lo resuelve.
+
+**Algo no se actualiza como debería.**
+El widget tiene un registro de diagnóstico, apagado por defecto. Al activarlo anota con la hora exacta cada aviso de Música, cada lectura y cada decisión, en `~/Library/Logs/MusicWidget/debug.log`:
+
+```bash
+defaults write local.musicwidget debugLog -bool true
+```
+
+Después hay que salir del widget y abrirlo de nuevo. Para apagarlo, lo mismo con `defaults delete local.musicwidget debugLog`.
 
 **No consigo hacer clic o arrastrarlo.**
 Comprueba que no esté bloqueado (barra de menús). Si hay una ventana encima, el widget queda detrás por diseño.

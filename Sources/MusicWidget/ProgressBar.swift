@@ -45,7 +45,11 @@ final class ProgressBarView: NSView {
     var isEnabled = true {
         didSet {
             guard isEnabled != oldValue else { return }
-            if !isEnabled { isDragging = false }
+            // Si se desactiva a mitad de un arrastre, el modelo tiene que saber que acabó.
+            if !isEnabled, isDragging {
+                isDragging = false
+                onScrub?(fraction, true)
+            }
             layer?.opacity = isEnabled ? 1 : 0.45
         }
     }

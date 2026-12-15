@@ -29,6 +29,8 @@ enum MusicController {
         var position: Double = 0
         var trackID = ""
         var hasTrack = false
+        /// Música está detenida (sin nada en curso), no en pausa.
+        var isStopped = false
         /// Momento en que se midió `position`, para compensar la latencia de la consulta.
         var date = Date()
     }
@@ -56,13 +58,17 @@ enum MusicController {
         end try
         """)
 
-    private static let positionScript = compile("""
-        set pos to player position
-        if pos is missing value then set pos to 0
-        return pos
+    // La carátula se lee junto con el ID de la pista: si entre medias ha cambiado la canción,
+    // quien la pidió sabe que no es suya. Sin carátula dentro, solo vuelve el ID.
+    private static let artworkScript = compile("""
+        set t to current track
+        set pid to persistent ID of t
+        try
+            return {pid, raw data of artwork 1 of t}
+        on error
+            return {pid}
+        end try
         """)
-
-    private static let artworkScript = compile("return raw data of artwork 1 of current track")
 
     static func fetchSnapshot(_ completion: @escaping (Snapshot?) -> Void) {
         guard isRunning else { completion(nil); return }
@@ -76,6 +82,7 @@ enum MusicController {
         guard let d = execute(stateScript), d.numberOfItems >= 3 else { return nil }
         var s = Snapshot()
         s.isPlaying = d.atIndex(1)?.stringValue == "playing"
+        s.isStopped = d.atIndex(1)?.stringValue == "stopped"
         s.shuffle = d.atIndex(2)?.booleanValue ?? false
         s.repeatMode = RepeatMode(rawValue: d.atIndex(3)?.stringValue ?? "off") ?? .off
         if d.numberOfItems >= 9 {
@@ -90,28 +97,24 @@ enum MusicController {
         return s
     }
 
-    static func fetchPosition(_ completion: @escaping (Double?, Date) -> Void) {
-        guard isRunning else { return }
+    /// Devuelve el ID de la pista actual y su carátula ya decodificada y reducida, para que
+    /// pintarla no cueste nada. `trackID` es `nil` si no se pudo leer nada.
+    static func fetchArtwork(_ completion: @escaping (_ trackID: String?, _ image: NSImage?) -> Void) {
+        guard isRunning else { completion(nil, nil); return }
         queue.async {
-            let value = execute(positionScript)?.doubleValue
-            let date = Date()
-            DispatchQueue.main.async { completion(value, date) }
-        }
-    }
-
-    /// Devuelve la carátula ya decodificada y reducida, para que pintarla no cueste nada.
-    static func fetchArtwork(_ completion: @escaping (NSImage?) -> Void) {
-        guard isRunning else { completion(nil); return }
-        queue.async {
+            var trackID: String?
             var image: NSImage?
-            if let data = execute(artworkScript)?.data, !data.isEmpty {
-                image = thumbnail(from: data, maxPixels: 208)
+            if let d = execute(artworkScript), d.numberOfItems >= 1 {
+                trackID = d.atIndex(1)?.stringValue
+                if d.numberOfItems >= 2, let data = d.atIndex(2)?.data, !data.isEmpty {
+                    image = thumbnail(from: data, maxPixels: 208)
+                }
             }
-            DispatchQueue.main.async { completion(image) }
+            DispatchQueue.main.async { completion(trackID, image) }
         }
     }
 
-    private static func thumbnail(from data: Data, maxPixels: Int) -> NSImage? {
+    static func thumbnail(from data: Data, maxPixels: Int) -> NSImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

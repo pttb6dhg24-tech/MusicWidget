@@ -17,8 +17,12 @@ final class SystemNowPlaying {
         var elapsed: Double
         var timestamp: Date
         var rate: Double
+        /// Dirección de la carátula en los servidores de Apple. Solo la anuncia Música, y solo
+        /// para algunas canciones; sirve cuando la canción no lleva la imagen dentro.
+        var artworkIdentifier = ""
 
         var isPlaying: Bool { rate > 0 }
+        var isMusic: Bool { bundleID == MusicController.bundleID }
 
         /// Posición estimada ahora mismo a partir del último dato publicado por la app.
         var currentElapsed: Double {
@@ -32,7 +36,8 @@ final class SystemNowPlaying {
         case play = 0, pause = 1, next = 4, previous = 5
     }
 
-    /// Se llama en el hilo principal. `nil` = no hay nada sonando fuera de Música.
+    /// Se llama en el hilo principal con lo que el sistema muestra en «Ahora suena», sea Música
+    /// u otra app. `nil` = no hay nada.
     var onChange: ((Info?) -> Void)?
 
     private var process: Process?
@@ -48,8 +53,13 @@ final class SystemNowPlaying {
 
     // MARK: - Lectura
 
-    /// Consulta cada segundo mientras suena algo y cada tres si no, y solo escribe una línea
+    /// Consulta cada medio segundo mientras suena algo y cada tres si no, y solo escribe una línea
     /// cuando el contenido cambia. Se cierra solo si el widget desaparece.
+    ///
+    /// También informa de Música: ella no avisa cuando se mueve la posición desde su ventana ni
+    /// cuando «anterior» vuelve a empezar la misma canción, pero el sistema sí registra la nueva
+    /// posición (con la hora a la que se midió). Como solo se escribe al cambiar algo, una
+    /// canción que avanza con normalidad no genera ninguna línea.
     private static let monitorScript = preamble + """
         ObjC.bindFunction("getppid", ["int", []]);
         const R = $.NSClassFromString("MRNowPlayingRequest");
@@ -69,16 +79,17 @@ final class SystemNowPlaying {
             if (!app) app = ObjC.unwrap(client.bundleIdentifier) || "";
             const i = R.localNowPlayingItem.nowPlayingInfo;
             const title = str(i, "Title");
-            if (app && app !== "com.apple.Music" && title) {
+            if (app && title) {
               let ts = 0;
               try { ts = ObjC.unwrap(i.valueForKey(P + "Timestamp")).getTime() / 1000; } catch (e) {}
               o = { app: app, title: title, artist: str(i, "Artist"), album: str(i, "Album"),
                     dur: num(i, "Duration"), elapsed: num(i, "ElapsedTime"), ts: ts, rate: num(i, "PlaybackRate") };
+              if (app === "com.apple.Music") o.art = str(i, "ArtworkIdentifier");
             }
           } catch (e) {}
           const key = JSON.stringify(o);
           if (key !== lastKey) { lastKey = key; emit(o); }
-          delay(o.rate > 0 ? 1 : 3);
+          delay(o.rate > 0 ? 0.5 : 3);
         }
         """
 
@@ -146,8 +157,54 @@ final class SystemNowPlaying {
             duration: (json["dur"] as? Double) ?? 0,
             elapsed: (json["elapsed"] as? Double) ?? 0,
             timestamp: ts > 0 ? Date(timeIntervalSince1970: ts) : Date(),
-            rate: (json["rate"] as? Double) ?? 0
+            rate: (json["rate"] as? Double) ?? 0,
+            artworkIdentifier: (json["art"] as? String) ?? ""
         )
+    }
+
+    // MARK: - Carátula de Música desde los servidores de Apple
+
+    private static let artworkSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 8
+        configuration.timeoutIntervalForResource = 10
+        return URLSession(configuration: configuration)
+    }()
+
+    /// Descarga la carátula que anuncia Música para canciones que no la llevan dentro (algunas
+    /// de emisoras o de streaming). Es de donde la descarga la propia Música, y solo se acepta
+    /// una dirección https de `mzstatic.com`, el dominio de imágenes de Apple.
+    static func downloadMusicArtwork(identifier: String, _ completion: @escaping (NSImage?) -> Void) {
+        guard let url = remoteArtworkURL(identifier) else { completion(nil); return }
+        artworkSession.dataTask(with: url) { data, response, _ in
+            var image: NSImage?
+            if let data, (response as? HTTPURLResponse)?.statusCode == 200 {
+                image = MusicController.thumbnail(from: data, maxPixels: 208)
+            }
+            DispatchQueue.main.async { completion(image) }
+        }.resume()
+    }
+
+    /// La dirección que anuncia Música puede ser una plantilla acabada en «/» que espera el
+    /// tamaño detrás, una con `{w}x{h}` o una que ya lo lleva (`…/800x800bb.jpg`). Sin tamaño
+    /// el servidor responde 404, así que siempre se pide uno.
+    static func remoteArtworkURL(_ identifier: String, side: Int = 208) -> URL? {
+        var address = identifier
+        if address.contains("{w}") {
+            address = address
+                .replacingOccurrences(of: "{w}", with: "\(side)")
+                .replacingOccurrences(of: "{h}", with: "\(side)")
+                .replacingOccurrences(of: "{c}", with: "bb")
+                .replacingOccurrences(of: "{f}", with: "jpg")
+        } else if address.hasSuffix("/") {
+            address += "\(side)x\(side)bb.jpg"
+        } else if let size = address.range(of: #"/\d+x\d+[a-z]*\.(jpg|jpeg|png|webp)$"#, options: .regularExpression) {
+            address.replaceSubrange(size, with: "/\(side)x\(side)bb.jpg")
+        }
+        // Se valida la dirección que de verdad se va a pedir.
+        guard let url = URL(string: address), url.scheme == "https", let host = url.host,
+              host == "mzstatic.com" || host.hasSuffix(".mzstatic.com") else { return nil }
+        return url
     }
 
     // MARK: - Órdenes
