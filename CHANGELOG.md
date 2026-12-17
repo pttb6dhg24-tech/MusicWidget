@@ -6,6 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+## [0.9.0] - 2026-12-17
+
+### Añadido
+- Si un widget del sistema cae encima de este, se aparta solo al hueco libre más cercano y vuelve a su sitio cuando queda libre. Al soltarlo encima de uno, también busca hueco.
+
+### Corregido
+- Tamaño y separaciones de los widgets del sistema: ahora mide 344 × 164 como un mediano y deja 16 puntos con sus vecinos. Las medidas anteriores (364 × 170 y 24 puntos) salían de una ventana invisible del Centro de notificaciones que se tomó por un widget, y el imán no cuadraba con los widgets de verdad.
+
 ## [0.8.0] - 2026-12-15
 
 ### Añadido
@@ -149,7 +157,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Posición guardada entre sesiones, con opción de bloquearla.
 - Icono en la barra de menús; sin icono en el Dock.
 
-[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.8.0...HEAD
+[Sin publicar]: https://github.com/pttb6dhg24-tech/MusicWidget/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.9.0
 [0.8.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.8.0
 [0.7.0]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.7.0
 [0.6.1]: https://github.com/pttb6dhg24-tech/MusicWidget/releases/tag/v0.6.1

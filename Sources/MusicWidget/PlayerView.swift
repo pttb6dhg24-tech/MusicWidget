@@ -3,8 +3,8 @@ import SwiftUI
 struct PlayerView: View {
     @ObservedObject var model: PlayerModel
 
-    /// Mismo tamaño que un widget mediano de macOS (dos pequeños de 170 + separación de 24).
-    static let size = CGSize(width: 364, height: 170)
+    /// Mismo tamaño que un widget mediano de macOS, medido en el propio Mac (ver WidgetGrid).
+    static let size = WidgetGrid.metrics.medium
 
     var body: some View {
         VStack(spacing: 0) {

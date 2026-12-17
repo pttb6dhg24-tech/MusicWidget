@@ -57,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lockItem: NSMenuItem!
     private var loginItem: NSMenuItem!
     private var snapWork: DispatchWorkItem?
+    /// Mientras el widget se aparta solo, sus movimientos no cuentan como elección del usuario.
+    private var isMovingAside = false
+    /// Comprobación periódica de widgets del sistema encima; solo con el escritorio delante.
+    private var clearanceTimer: Timer?
     private let model = PlayerModel()
     private let defaults = UserDefaults.standard
 
@@ -118,6 +122,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self, selector: #selector(windowDidMove),
             name: NSWindow.didMoveNotification, object: window
         )
+        // Al cambiar pantallas o al despertar, los widgets del sistema pueden haberse recolocado.
+        // Justo después, la lista de ventanas puede venir vacía o con posiciones viejas: se
+        // espera a que el Centro de notificaciones vuelva a colocar sus widgets.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(keepClearSoon),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil
+        )
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(keepClearSoon),
+            name: NSWorkspace.didWakeNotification, object: nil
+        )
+        // Al arrancar con la sesión, los widgets del sistema tardan un poco en aparecer.
+        keepClearSoon()
+    }
+
+    /// Sitio que eligió el usuario (al soltarlo o al restablecer la posición), si sigue cayendo
+    /// en alguna pantalla conectada.
+    private var chosenOrigin: NSPoint? {
+        guard let saved = defaults.string(forKey: Keys.origin) else { return nil }
+        let origin = NSPointFromString(saved)
+        let frame = NSRect(origin: origin, size: window.frame.size)
+        return NSScreen.screens.contains(where: { $0.frame.intersects(frame) }) ? origin : nil
     }
 
     private func restoredOrigin(for size: CGSize) -> NSPoint {
@@ -132,10 +158,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func defaultOrigin(for size: CGSize) -> NSPoint {
         let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        return NSPoint(x: visible.maxX - size.width - 32, y: visible.minY + 32)
+        let margin = WidgetGrid.metrics.gap // el mismo margen que deja el imán con los bordes
+        return NSPoint(x: visible.maxX - size.width - margin, y: visible.minY + margin)
     }
 
     @objc private func windowDidMove() {
+        // Apartarse de otro widget no cambia el sitio elegido: se vuelve a él cuando quede libre.
+        guard !isMovingAside else { return }
         defaults.set(NSStringFromPoint(window.frame.origin), forKey: Keys.origin)
         // Mientras dura el arrastre los botones no deben actuar: si se agarra el widget
         // por encima de uno, al soltar contaría como una pulsación.
@@ -148,14 +177,94 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func snapIfDragEnded() {
+        // Mientras snapWork no es nil hay un ajuste en curso (los didMove de su propia animación
+        // lo vuelven a armar): keepClearOfSystemWidgets espera a que termine.
+        snapWork = nil
         guard NSEvent.pressedMouseButtons == 0 else { windowDidMove(); return }
         model.isWindowDragging = false
-        let target = WidgetGrid.snappedOrigin(for: window.frame, on: window.screen ?? NSScreen.main)
+        // Si el widget se está apartando solo, no se le cruza otra animación.
+        guard !isMovingAside else { return }
+        let screen = window.screen ?? NSScreen.main
+        var target = WidgetGrid.snappedOrigin(for: window.frame, on: screen)
+        // Soltado encima de un widget del sistema: al hueco libre más cercano.
+        if let screen {
+            let natives = WidgetGrid.nativeWidgetFrames()
+            if WidgetGrid.isCovered(NSRect(origin: target, size: window.frame.size), by: natives),
+               let free = WidgetGrid.freeOrigin(near: target, size: window.frame.size, on: screen, natives: natives) {
+                target = free
+            }
+        }
         guard target != window.frame.origin else { return }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.18
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             window.animator().setFrame(NSRect(origin: target, size: window.frame.size), display: true)
+        }
+    }
+
+    // MARK: - Convivencia con los widgets del sistema
+
+    /// Si un widget del sistema ha quedado encima, el nuestro se aparta al hueco libre más
+    /// cercano a su sitio, y vuelve a ese sitio en cuanto queda libre. Funciona también con la
+    /// posición bloqueada: el bloqueo solo impide arrastrarlo.
+    private func keepClearOfSystemWidgets(trustEmptyList: Bool = true) {
+        guard !model.isWindowDragging, NSEvent.pressedMouseButtons == 0, !isMovingAside,
+              snapWork == nil else { return }
+        let size = window.frame.size
+        let natives = WidgetGrid.nativeWidgetFrames()
+        // Sin ningún widget a la vista tras despertar, cambiar de pantalla o salir del escritorio,
+        // lo probable es que la lista aún no esté al día: no se mueve nada hasta la próxima.
+        if natives.isEmpty && !trustEmptyList { return }
+        let chosen = chosenOrigin ?? window.frame.origin
+        let chosenFrame = NSRect(origin: chosen, size: size)
+        let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: chosenFrame.midX, y: chosenFrame.midY)) }
+            ?? window.screen ?? NSScreen.main
+        guard let screen else { return }
+
+        let target: NSPoint?
+        if !WidgetGrid.isCovered(chosenFrame, by: natives) {
+            target = chosen
+        } else if WidgetGrid.isCovered(window.frame, by: natives) || window.frame.origin == chosen {
+            target = WidgetGrid.freeOrigin(near: chosen, size: size, on: screen, natives: natives)
+        } else {
+            target = nil // ya está apartado en un hueco libre
+        }
+        guard let target, target != window.frame.origin else { return }
+
+        isMovingAside = true
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.3
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            window.animator().setFrame(NSRect(origin: target, size: size), display: true)
+        }, completionHandler: { [weak self] in
+            self?.isMovingAside = false
+        })
+    }
+
+    @objc private func keepClearSoon() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            self?.keepClearOfSystemWidgets(trustEmptyList: false)
+        }
+    }
+
+    /// Los widgets del sistema solo se recolocan con el escritorio delante (al editarlos o
+    /// arrastrarlos), así que solo entonces se mira cada 2 s. Con otra app delante, nada.
+    private func updateClearanceWatch() {
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let desktop = front == "com.apple.finder" || front == "com.apple.notificationcenterui"
+            || front == Bundle.main.bundleIdentifier
+        if desktop, clearanceTimer == nil {
+            let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.keepClearOfSystemWidgets() }
+            timer.tolerance = 0.5
+            RunLoop.main.add(timer, forMode: .common)
+            clearanceTimer = timer
+            keepClearOfSystemWidgets()
+        } else if !desktop, let timer = clearanceTimer {
+            timer.invalidate()
+            clearanceTimer = nil
+            // Una última vez, por si se acaba de colocar alguno. Si la app nueva ocupa otro
+            // escritorio a pantalla completa, los widgets no salen en la lista.
+            keepClearOfSystemWidgets(trustEmptyList: false)
         }
     }
 
@@ -180,6 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func updateDimming() {
+        updateClearanceWatch()
         let dimmed: Bool
         // Ajustes del Sistema → Escritorio y Dock → Widgets → Estilo de los widgets.
         switch UserDefaults(suiteName: "com.apple.widgets")?.object(forKey: "widgetAppearance") as? Int {
@@ -246,8 +356,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func resetPosition() {
-        window.setFrameOrigin(defaultOrigin(for: window.frame.size))
-        windowDidMove()
+        let origin = defaultOrigin(for: window.frame.size)
+        window.setFrameOrigin(origin)
+        defaults.set(NSStringFromPoint(origin), forKey: Keys.origin)
+        // La esquina por defecto ya está alineada: sin imán, y apartándose si está ocupada.
+        snapWork?.cancel()
+        snapWork = nil
+        model.isWindowDragging = false
+        keepClearOfSystemWidgets()
     }
 }
 

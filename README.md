@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.8.0-e8365d" alt="Versión 0.8.0">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.9.0-e8365d" alt="Versión 0.9.0">
   <img src="https://img.shields.io/badge/macOS-13%2B-1d1d1f" alt="macOS 13 o posterior">
   <img src="https://img.shields.io/badge/Apple%20Silicon-arm64-1d1d1f" alt="Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-5.9-f05138" alt="Swift 5.9">
@@ -43,7 +43,8 @@ Reproductor compacto que vive en el escritorio de macOS, a la altura de los widg
 - Unas barras del color de la carátula se mueven mientras suena la música y se quedan como puntos en pausa.
 - Controles de aleatorio, anterior, reproducir/pausa, siguiente y repetir (desactivado → todo → una).
 - Se queda pegado al escritorio: nunca tapa otras ventanas, aparece en todos los espacios y no se mueve con Mission Control.
-- Mide lo mismo que un widget mediano de macOS (364 × 170) y, al soltarlo cerca de otro widget o del borde de la pantalla, se alinea con él.
+- Mide lo mismo que un widget mediano de macOS (344 × 164) y, al soltarlo cerca de otro widget o del borde de la pantalla, se alinea con él.
+- Si un widget del sistema cae encima, se aparta solo al hueco libre más cercano y vuelve a su sitio cuando queda libre.
 - Reconoce también lo que suena fuera de Música y deja pausarlo, saltar y moverse por él. Lo que esa app no admite aparece apagado y con una cruz.
 - Se atenúa cuando trabajas en otra aplicación y recupera el color al volver al escritorio, como los widgets del sistema.
 - Recuerda dónde lo dejaste. La posición se puede bloquear desde la barra de menús.
@@ -186,7 +187,15 @@ Con el estilo de widgets en automático, macOS apaga el color de los widgets cua
 
 ### La alineación
 
-Al soltar el widget se buscan las ventanas de los widgets del sistema (pertenecen al Centro de notificaciones) y los márgenes de la pantalla. Si alguna alineación posible está a menos de 28 puntos, el widget se desplaza hasta ella. La separación entre widgets es de 24 puntos, la misma que usa macOS.
+Al soltar el widget se buscan las ventanas de los widgets del sistema (pertenecen al Centro de notificaciones) y los márgenes de la pantalla. Si alguna alineación posible está a menos de 28 puntos, el widget se desplaza hasta ella. Las medidas salen de una captura de pantalla: cada widget del sistema ocupa una ventana de 180 o 360 puntos, con la tarjeta visible 8 puntos hacia dentro, así que entre dos widgets quedan 16 puntos.
+
+### Convivencia con los widgets del sistema
+
+Para macOS este widget no es un widget: es la ventana de una app pegada al escritorio. Los widgets del sistema los dibuja el Centro de notificaciones en una capa justo por encima y solo se reparten el sitio entre ellos, así que uno nuevo puede caer encima de este. Para que no se pisen:
+
+- Al soltarlo encima de un widget del sistema, se va al hueco libre más cercano.
+- Se recuerda el sitio que elegiste. Si un widget del sistema lo ocupa, este se aparta al hueco libre más cercano, y vuelve en cuanto el sitio queda libre.
+- Los widgets del sistema solo se mueven con el escritorio delante, así que solo entonces se comprueba, cada 2 segundos. También al arrancar, al despertar el Mac y al cambiar de pantalla. Con otra app delante no se hace nada.
 
 ## Estructura del proyecto
 
@@ -204,7 +213,7 @@ MusicWidget/
 └── Sources/MusicWidget/
     ├── main.swift              Punto de entrada
     ├── AppDelegate.swift       Ventana, posición, bloqueo, inicio de sesión, menú de la barra
-    ├── WidgetGrid.swift        Alineación con widgets del sistema y bordes de pantalla
+    ├── WidgetGrid.swift        Alineación y huecos libres junto a los widgets del sistema
     ├── SystemNowPlaying.swift  Lo que suena en otras apps: lectura y órdenes
     ├── MusicController.swift   AppleScript: lectura de estado, carátula y órdenes
     ├── PlayerModel.swift       Estado observable, avisos de Música, temporizador
@@ -253,7 +262,7 @@ Comprueba que no esté bloqueado (barra de menús). Si hay una ventana encima, e
 Barra de menús → Restablecer posición. Al arrancar, si la posición guardada ya no cae en ninguna pantalla, vuelve sola a la esquina inferior derecha.
 
 **No se alinea bien con mis widgets.**
-Los márgenes están en `WidgetGrid.swift` (`gap`, `nativePadding`, `threshold`). Se agradece un aviso con la versión de macOS y cuánto se desvía.
+Las medidas están en `WidgetGrid.swift` (`metrics` y `threshold`) y se tomaron en macOS 27. Se agradece un aviso con la versión de macOS y cuánto se desvía.
 
 ## Desarrollo
 
@@ -277,7 +286,7 @@ Para repartir la app sin avisos de seguridad haría falta firmarla con un certif
 
 Pendiente:
 
-- Tamaño pequeño (170 × 170) además del mediano.
+- Tamaño pequeño (164 × 164) además del mediano.
 - Firma Developer ID y notarización.
 
 ## Versiones
